@@ -7,8 +7,8 @@ namespace QuestBoard.IntegrationTests.Security;
 /// <summary>
 /// Generalises the original tracer route's non-member/nonexistent-id parity fact across every
 /// entity family the registry covers, plus a SuperAdmin, plus the two structural guarantees a
-/// failed resolution must hold: it never leaves the board half-switched, and it never grows a
-/// rendered error page a plain 404 does not already have.
+/// failed resolution must hold: it never leaves the board half-switched, and the 404 a browser sees
+/// is one fixed page that names neither the id nor the path.
 ///
 /// What these facts do and do not establish: they prove the response to "exists on a board you
 /// are not in" and the response to "does not exist" are indistinguishable to the requester in
@@ -23,18 +23,6 @@ namespace QuestBoard.IntegrationTests.Security;
 public class CrossBoardOracleParityTests(CrossBoardWebApplicationFactory factory)
     : IClassFixture<CrossBoardWebApplicationFactory>
 {
-    // Headers that legitimately vary between any two responses and therefore say nothing about
-    // membership or existence: a wall-clock timestamp, and the two per-request correlation
-    // headers ASP.NET Core's diagnostics pipeline can attach when distributed tracing is active.
-    // Excluding them is what makes the remaining comparison mean something -- if every other
-    // header still matched byte-for-byte, a real distinguishing signal would have nowhere to hide.
-    private static readonly HashSet<string> VolatileHeaderNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Date",
-        "Request-Id",
-        "traceparent"
-    };
-
     // Board A (group 1, seeded by ClearDatabaseAsync) and Board B are both real memberships for
     // the viewer; Board C carries one row of every entity-backed family plus a member the viewer
     // does not share any board with, for the BoardMember/profile family. The viewer is Admin
@@ -158,26 +146,12 @@ public class CrossBoardOracleParityTests(CrossBoardWebApplicationFactory factory
         return request;
     }
 
-    private static Dictionary<string, string> CollectComparableHeaders(HttpResponseMessage response)
+    // A real browser navigation also asks for HTML, which is what makes the answer the themed page rather than the bare status.
+    private static HttpRequestMessage DocumentNavigationGet(string url)
     {
-        return response.Headers
-            .Concat(response.Content.Headers)
-            .Where(h => !VolatileHeaderNames.Contains(h.Key))
-            .ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase);
-    }
-
-    // One test, two requests, one assertion set -- two separate 404 tests could each describe a
-    // different 404 and nothing would notice, whereas this fails the moment anyone introduces a
-    // distinguishing branch between "exists but you're not a member" and "does not exist".
-    private static async Task AssertIndistinguishableAsync(HttpResponseMessage nonMemberResponse, HttpResponseMessage nonexistentResponse)
-    {
-        nonMemberResponse.StatusCode.Should().Be(nonexistentResponse.StatusCode);
-
-        var nonMemberBody = await nonMemberResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        var nonexistentBody = await nonexistentResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        nonMemberBody.Should().Be(nonexistentBody);
-
-        CollectComparableHeaders(nonMemberResponse).Should().BeEquivalentTo(CollectComparableHeaders(nonexistentResponse));
+        var request = NavigationGet(url);
+        request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        return request;
     }
 
     // One route per family -- the registry's 18 routes reduce to 8 distinct lookup kinds, and a
@@ -204,12 +178,13 @@ public class CrossBoardOracleParityTests(CrossBoardWebApplicationFactory factory
         var (client, ids) = await SeedViewerOnBoardsAAndBWithEntitiesOnBoardCAsync(suffix);
         var id = ids[family];
 
+        await ErrorPageComparison.PrimeAsync(client);
         var nonMemberResponse = await client.SendAsync(
             NavigationGet(string.Format(urlTemplate, id)), TestContext.Current.CancellationToken);
         var nonexistentResponse = await client.SendAsync(
             NavigationGet(string.Format(urlTemplate, int.MaxValue)), TestContext.Current.CancellationToken);
 
-        await AssertIndistinguishableAsync(nonMemberResponse, nonexistentResponse);
+        await ErrorPageComparison.AssertIndistinguishableAsync(nonMemberResponse, nonexistentResponse);
     }
 
     [Fact]
@@ -227,6 +202,7 @@ public class CrossBoardOracleParityTests(CrossBoardWebApplicationFactory factory
         var selectBoardAForm = new Dictionary<string, string> { ["groupId"] = "1" };
         await superAdminClient.PostAsync("/GroupPicker/SelectGroup", new FormUrlEncodedContent(selectBoardAForm), TestContext.Current.CancellationToken);
 
+        await ErrorPageComparison.PrimeAsync(superAdminClient);
         var nonMemberResponse = await superAdminClient.SendAsync(
             NavigationGet($"/Quest/Details/{questId}"), TestContext.Current.CancellationToken);
         var nonexistentResponse = await superAdminClient.SendAsync(
@@ -236,7 +212,7 @@ public class CrossBoardOracleParityTests(CrossBoardWebApplicationFactory factory
         // board gate both special-case SuperAdmin, but the resolver never does -- a cross-board
         // read that answered to a role rather than to a membership is exactly what this phase
         // exists to close off, so a SuperAdmin gets the same non-oracle pair as anyone else.
-        await AssertIndistinguishableAsync(nonMemberResponse, nonexistentResponse);
+        await ErrorPageComparison.AssertIndistinguishableAsync(nonMemberResponse, nonexistentResponse);
     }
 
     [Fact]
@@ -257,20 +233,109 @@ public class CrossBoardOracleParityTests(CrossBoardWebApplicationFactory factory
     }
 
     [Fact]
-    public async Task CrossBoardOracleParity_UnresolvableEntity_Returns404WithEmptyBody()
+    public async Task CrossBoardOracleParity_UnresolvableEntity_ScriptGetsAnEmptyNotFoundAndANavigationGetsTheFixedPage()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var (client, _) = await SeedViewerOnBoardsAAndBWithEntitiesOnBoardCAsync(suffix);
 
-        var response = await client.SendAsync(NavigationGet($"/Quest/Details/{int.MaxValue}"), TestContext.Current.CancellationToken);
+        // A script (no HTML Accept header) still gets the bare framework 404: an empty body, exactly as
+        // before the themed pages existed.
+        var scriptResponse = await client.SendAsync(NavigationGet($"/Quest/Details/{int.MaxValue}"), TestContext.Current.CancellationToken);
 
-        // The application registers no status-code page middleware, so this is the bare
-        // framework 404 -- an empty body, not a rendered error page. A rendered error page for
-        // this case was considered and deliberately deferred: after this phase, a member
-        // following a genuine cross-board link never reaches a 404 at all, and only a genuinely
-        // nonexistent id still does, exactly as it does today.
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        body.Should().BeEmpty();
+        scriptResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var scriptBody = await scriptResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        scriptBody.Should().BeEmpty();
+
+        // A document navigation gets the themed 404, whose copy is fixed: it names neither the id nor the
+        // path, so it says nothing a nonexistent id and a hidden record would not both say.
+        var navigationRequest = NavigationGet($"/Quest/Details/{int.MaxValue}");
+        navigationRequest.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        var navigationResponse = await client.SendAsync(navigationRequest, TestContext.Current.CancellationToken);
+
+        navigationResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var navigationBody = WebUtility.HtmlDecode(
+            await navigationResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        navigationBody.Should().Contain("It may have been removed, or it may belong to a board you're not viewing right now.");
+        navigationBody.Should().NotContain(int.MaxValue.ToString());
+        navigationBody.Should().NotContain("/Quest/Details");
+    }
+
+    [Theory]
+    [MemberData(nameof(EntityFamilyRoutes))]
+    public async Task CrossBoardOracleParity_EntityFamily_DocumentNavigation_NonMemberAndNonexistentGetTheSameThemedPage(string family, string urlTemplate)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (client, ids) = await SeedViewerOnBoardsAAndBWithEntitiesOnBoardCAsync(suffix);
+        var id = ids[family];
+
+        await ErrorPageComparison.PrimeAsync(client);
+        var nonMemberResponse = await client.SendAsync(
+            DocumentNavigationGet(string.Format(urlTemplate, id)), TestContext.Current.CancellationToken);
+        var nonexistentResponse = await client.SendAsync(
+            DocumentNavigationGet(string.Format(urlTemplate, int.MaxValue)), TestContext.Current.CancellationToken);
+
+        await ErrorPageComparison.AssertIndistinguishableAsync(nonMemberResponse, nonexistentResponse);
+
+        nonMemberResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var body = WebUtility.HtmlDecode(await nonMemberResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        body.Should().Contain(CrossBoardMatrixSeeder.NotFoundSentence);
+    }
+
+    [Fact]
+    public async Task CrossBoardOracleParity_SuperAdmin_DocumentNavigation_NonMemberAndNonexistentGetTheSameThemedPage()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (_, ids) = await SeedViewerOnBoardsAAndBWithEntitiesOnBoardCAsync(suffix);
+        var questId = ids["Quest"];
+
+        var (superAdminClient, _) = await AuthenticationHelper.CreateAuthenticatedSuperAdminClientAsync(
+            factory, $"paritysuperadmindoc{suffix}", $"paritysuperadmindoc{suffix}@example.com");
+        var selectBoardAForm = new Dictionary<string, string> { ["groupId"] = "1" };
+        await superAdminClient.PostAsync("/GroupPicker/SelectGroup", new FormUrlEncodedContent(selectBoardAForm), TestContext.Current.CancellationToken);
+
+        await ErrorPageComparison.PrimeAsync(superAdminClient);
+        var nonMemberResponse = await superAdminClient.SendAsync(
+            DocumentNavigationGet($"/Quest/Details/{questId}"), TestContext.Current.CancellationToken);
+        var nonexistentResponse = await superAdminClient.SendAsync(
+            DocumentNavigationGet($"/Quest/Details/{int.MaxValue}"), TestContext.Current.CancellationToken);
+
+        await ErrorPageComparison.AssertIndistinguishableAsync(nonMemberResponse, nonexistentResponse);
+    }
+
+    // One hidden record per lookup kind, on a board the viewer does belong to: the link must look exactly like a link
+    // to an id that does not exist. The record is hidden by the page itself, which the first assertion shows by
+    // asking the page directly, so the pair cannot pass for a record that was never hidden in the first place.
+    public static IEnumerable<object[]> HiddenRecordPerKind()
+    {
+        yield return ["Quest", "/QuestLog/Details", "Player", "Open"];
+        yield return ["Event", "/Events/Edit", "Player", "Present"];
+        yield return ["Character", "/Characters/Edit", "Player", "Another"];
+        yield return ["Contact", "/Contacts/Details", "Player", "Hidden"];
+        yield return ["ShopItem", "/Shop/Details", "Player", "Draft"];
+        yield return ["EventSeries", "/Series/Details", "Player", CrossBoardMatrixSeeder.PageOffState];
+        yield return ["ContactCategory", "/ContactCategoryManagement/Edit", "Player", "Present"];
+        yield return ["BoardMember", "/DungeonMaster/EditProfile", "Player", "Present"];
+    }
+
+    [Theory]
+    [MemberData(nameof(HiddenRecordPerKind))]
+    public async Task CrossBoardOracleParity_HiddenRecordOnAMemberBoard_AndNonexistentIdAreIndistinguishable(
+        string kind, string route, string role, string state)
+    {
+        var scenario = await CrossBoardMatrixSeeder.SeedAsync(factory, new MatrixRow(route, role, state));
+
+        using var oracle = await CrossBoardMatrixSeeder.GetAsync(scenario.OracleClient, scenario.Url);
+        (await CrossBoardMatrixSeeder.IsServedAsync(scenario.OracleClient, oracle, scenario.Page))
+            .Should().BeFalse($"the {kind} record is one the page refuses this viewer");
+
+        await CrossBoardMatrixSeeder.AssertRefusedLikeANonexistentIdAsync(scenario, $"hidden {kind}");
+    }
+
+    [Fact]
+    public void CrossBoardOracleParity_HiddenRecordPairs_CoverEveryLookupKind()
+    {
+        // The registry's routes reduce to eight lookup kinds; the quest log shares the quest kind.
+        HiddenRecordPerKind().Select(row => (string)row[0]).Should().BeEquivalentTo(
+            ["Quest", "Event", "Character", "Contact", "ShopItem", "EventSeries", "ContactCategory", "BoardMember"]);
     }
 }

@@ -4,7 +4,7 @@ namespace QuestBoard.IntegrationTests.Tests;
 
 /// <summary>
 /// Static guard for the account and board-picker views once they are on the shared foundation: no inline
-/// style, script or handler in a converted view, the retired phone twins stay gone, every page links its
+/// style, script or handler in a converted view, the retired files stay gone, every page links its
 /// own sheet through its Styles section, the picker rows stay native submit buttons, and no planning
 /// reference is left in the area's files. An integration suite reading rendered markup cannot see a comment,
 /// so only a scan of the files themselves holds those lines.
@@ -23,11 +23,11 @@ public class AccountConversionGuardTests
         "QuestBoard.Service/Views/Account/ChangePassword.cshtml",
         "QuestBoard.Service/Views/Account/Edit.cshtml",
         "QuestBoard.Service/Views/Account/Edit.Mobile.cshtml",
-        "QuestBoard.Service/Views/Shared/AccessDenied.cshtml",
         "QuestBoard.Service/Views/Home/Index.cshtml",
     ];
 
-    // Phone twins that were merged into their desktop view and must not come back.
+    // Files that were retired and must not come back: phone twins merged into their desktop view, and the old
+    // access-denied view, whose address now answers with the shared error page's refusal variant.
     private static readonly string[] RetiredFiles =
     [
         "QuestBoard.Service/Views/GroupPicker/Index.Mobile.cshtml",
@@ -37,6 +37,7 @@ public class AccountConversionGuardTests
         "QuestBoard.Service/Views/Account/SetPassword.Mobile.cshtml",
         "QuestBoard.Service/Views/Account/ChangePassword.Mobile.cshtml",
         "QuestBoard.Service/wwwroot/css/account.mobile.css",
+        "QuestBoard.Service/Views/Shared/AccessDenied.cshtml",
     ];
 
     // Each view with the sheet it must link through its own Styles section.
@@ -51,7 +52,6 @@ public class AccountConversionGuardTests
         ("QuestBoard.Service/Views/Account/ChangePassword.cshtml", "account.css"),
         ("QuestBoard.Service/Views/Account/Edit.cshtml", "account.css"),
         ("QuestBoard.Service/Views/Account/Edit.Mobile.cshtml", "account.css"),
-        ("QuestBoard.Service/Views/Shared/AccessDenied.cshtml", "account.css"),
         ("QuestBoard.Service/Views/Home/Index.cshtml", "account.css"),
     ];
 
@@ -151,7 +151,7 @@ public class AccountConversionGuardTests
         RetiredFiles.Should().NotBeEmpty();
 
         foreach (var path in RetiredFiles)
-            File.Exists(ResolveRepoFile(path)).Should().BeFalse($"{path} was merged into its desktop view and must stay deleted");
+            File.Exists(ResolveRepoFile(path)).Should().BeFalse($"{path} was retired and must stay deleted");
     }
 
     [Fact]
@@ -411,7 +411,6 @@ public class AccountConversionGuardTests
         var existing = AreaViewFolders
             .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, Path.Combine(folder.Split('/'))), "*.cshtml"))
             .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
-            .Append("QuestBoard.Service/Views/Shared/AccessDenied.cshtml")
             .ToList();
 
         existing.Should().NotBeEmpty();

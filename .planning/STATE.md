@@ -2,19 +2,19 @@
 gsd_state_version: 1.0
 milestone: v9.0
 milestone_name: Rolling Improvements
-current_phase: 101
-current_phase_name: Email templates restyle
-status: planning
-stopped_at: Completed 100-23-PLAN.md
-last_updated: "2026-11-19T09:08:21.992Z"
-last_activity: 2026-11-19
-last_activity_desc: Phase 100 Gate 2 answered (e5 heading fix made); ready for the v6.5.0 release hand-off
+current_phase: 103
+current_phase_name: Themed Error Pages
+status: verifying
+stopped_at: Completed 103-18-PLAN.md
+last_updated: "2026-12-03T15:23:52.732Z"
+last_activity: 2026-12-03
+last_activity_desc: Phase 103 Gate 2 approved at v2; ready for the v6.6.0 release hand-off
 progress:
-  total_phases: 32
-  completed_phases: 27
-  total_plans: 335
-  completed_plans: 308
-  percent: 84
+  total_phases: 33
+  completed_phases: 28
+  total_plans: 355
+  completed_plans: 326
+  percent: 85
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
 
@@ -25,15 +25,15 @@ state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 
 **Core value:** The quest board must reliably let DMs post quests and players sign up — everything else enhances that loop.
-**Current focus:** Phase 100 — Admin and Platform UI conversion
+**Current focus:** Phase 103 — Themed Error Pages
 
 ## Current Position
 
-Phase: 101 — Email templates restyle
-Plan: Not started
-Status: Ready to plan
+Phase: 103 (Themed Error Pages) — all 18 plans executed; Gate 2 approved, ready for the v6.6.0 release
+Plan: 18 of 18
+Status: Phase complete — ready for verification
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
-Last activity: 2026-11-19 — Phase 100 complete, transitioned to Phase 101
+Last activity: 2026-12-03 — Phase 103 Gate 2 approved at v2 (v1 rejected the Go back keyboard gap, fixed in ce711a92/0da39eae/63a7cc57); 103-18 complete, release v6.6.0 via the PR the operator opens; next: /gsd-code-review 103 --fix, /gsd-validate-phase 103, /gsd-secure-phase 103
 
 **Phases 96 and 97 complete 2026-11-13.** Shipped as v6.1.0 (PR #170) and v6.2.0 (PR #171); the post-deploy UAT items (96: 7, 97: 5) were confirmed by the operator against production ("i think everything works. so mark as completed").
 
@@ -111,6 +111,9 @@ introduced by Phase 87.
 | Phase 96 P10 | 25min | 2 tasks | 5 files |
 | Phase 96 P11 | 30min | 3 tasks | 0 files |
 | Phase 96 P12 | 4h | 3 tasks | 2 files |
+| Phase 103 P11 | 80min | 3 tasks | 0 files |
+| Phase 103 P13 | 75min | 3 tasks | 9 files |
+| Phase 103 P17 | 35min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -192,6 +195,11 @@ v8.0's decision log has been archived — see `.planning/PROJECT.md` Key Decisio
 - [Phase 100]: [100-05] O-13 dev-setting: EmailStats capture seam is a Development-only ResendBaseUrl setting
 - [Phase 100]: Gate 1 wording: One-Shot (6a yes), Dungeon Master (6b yes), Admin on Admin/Users (6c yes); operator approved all recommendations
 - [Phase 100]: Gate 1 copy changes applied: item 8 Remove sentence, 9 password hint, 19 Reset Password cancel relabelled only, 20 Refresh Email Stats; 16 left-aligned slots, 18 outline yes, header Name
+- [Phase 103]: [103-12] Gate 1: Direction A approved (64px seal with the status glyph in the card body, plain title, seal edge kept)
+- [Phase 103]: [103-12] Gate 1: button roles approved as drawn — Home the one wood primary (Log in on the anonymous 403), Go back/Log out/Log in neutral, Switch board informational; anonymous 403 keeps the contract order (Log in middle, Home rightmost); phone primary first
+- [Phase 103]: [103-12] Gate 1: phone layout approved (one full-width column, brand-only static bar, footer); no copy changes; all mocks at v1, answers in gate1/answers.json
+- [Phase 103]: [103-13] the reference hint on the error page takes the card colour (--qb-fg), not the muted tone, because the muted tone measured 4.25:1 over the lightest board pixel
+- [Phase 103]: [103-13] the error page's Log out form opts into the site script's submit lock (data-disable-on-submit); the lock is opt-in, not on every form
 
 ### Roadmap Evolution
 
@@ -217,6 +225,8 @@ v8.0 shipped exactly as originally roadmapped: 7 phases (65–71), 26 plans, 100
 - Phase 94 added 2026-10-30: Whole-App UI Review and Unification -- run the `senior-frontend` skill over every view, desktop and mobile, to fix, unify and where it pays off upgrade the UI. Raised by the operator. Scoping found 133 `.cshtml` files (55 mobile twins), 48 stylesheets of about 8,900 lines with only 18 custom properties against about 615 hex colours and 814 `!important`, 97 inline `style` attributes, 43 views with inline scripts, and no CSP header, which the skill otherwise assumes. Open questions for discuss-phase: unify within today's look or settle a new visual direction first, how to split the work into per-area phases, Bootstrap and Font Awesome (SRI, self-hosting, v4 shim), whether inline scripts and styles move out ahead of a later CSP phase, whether any mobile twins merge into responsive views, and the accessibility bar.
 - Phase 102 added 2026-11-11: Board deletion -- deleting a member-less board currently 500s because quests, characters, events and other board-owned rows have no delete rule; delete what belongs to the board, unlink what must outlive it, keep the no-members guard. Reported by the operator.
 - Phase 103 added 2026-11-18: Themed Error Pages -- serve a themed error page for failed requests with Back, Home (`/`) and Log out buttons; prompted by the plain 404 a member gets when a link points to a board other than the active one. Reported by the operator.
+- Phase 104 added 2026-12-03: Spectator event signup -- let a member answer an event as a spectator, a fourth choice beside Yes / Maybe / No. Feature request from a board user relayed by the operator. Whether a spectator counts toward attendance totals, quest seats and the waitlist, and how the calendar feed labels it, are left to discuss-phase.
+- Phase 104 planned 2026-12-03: 8 plans in 3 waves (104-01..104-08), plan check passed; ready to execute once Phase 103 is finished. Current Position is left on Phase 103 while it is still executing.
 
 ### Pending Todos
 
@@ -295,8 +305,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-11-19T09:02:20.399Z
-Stopped at: Completed 100-23-PLAN.md
+Last session: 2026-12-03T15:23:52.690Z
+Stopped at: Completed 103-18-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

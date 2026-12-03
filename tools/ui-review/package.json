@@ -1,0 +1,8 @@
+{
+  "name": "qb-ui-review",
+  "private": true,
+  "type": "module",
+  "description": "UI phase review tooling: app runner, Playwright capture, sweep, probes and gate builders",
+  "engines": { "node": ">=20" },
+  "dependencies": { "playwright": "1.64.1" }
+}

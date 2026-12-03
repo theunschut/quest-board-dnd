@@ -2454,7 +2454,7 @@ Plans:
 **Goal:** A failed request (404, 403, 500 and other status codes) shows an error page styled in the existing theme instead of the bare default, with three actions: go back, go to the home page (`/`), and log out and return to the login page. Prompted by the operator: following a link to something on a board other than the active one currently ends on a plain 404 (see the phase 99 deferred cross-board link switch).
 **Requirements**: TBD
 **Depends on:** Phase 102; executes only after Phase 100 has finished in this checkout (103-01 checks it)
-**Plans:** 18 plans
+**Plans:** 18/18 plans executed
 
 Plans:
 
@@ -2462,72 +2462,163 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-19 
 
 **Wave 1**
 
-- [ ] 103-01-PLAN.md — Opening operator checkpoint: phase 100 finished in this checkout, SQL Server at 1433 up, ports 8350/8351, p103 fixtures approved, server-rule answers (page gate, Contacts toggle, AccessDenied status) and the logging choice; scratch root from the phase 100 tools with email suppression forced; anonymous capture tracer; overlap anchors re-read; begin-phase
+- [x] 103-01-PLAN.md — Opening operator checkpoint: phase 100 finished in this checkout, SQL Server at 1433 up, ports 8350/8351, p103 fixtures approved, server-rule answers (page gate, Contacts toggle, AccessDenied status) and the logging choice; scratch root from the phase 100 tools with email suppression forced; anonymous capture tracer; overlap anchors re-read; begin-phase
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 103-02-PLAN.md — p103 fixtures through the app's forms (three P103 boards, four p103 accounts, hidden and visible records on the target board), nothing existing changed
+- [x] 103-02-PLAN.md — p103 fixtures through the app's forms (three P103 boards, four p103 accounts, hidden and visible records on the target board), nothing existing changed
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 103-03-PLAN.md — Frozen baseline on 8351, error-row manifest, BEFORE of every bare 404/403/400/409/429/500 under both User-Agents, the deep-link leak proven live and as red facts committed skipped, switch pins, starting test inventory
+- [x] 103-03-PLAN.md — Frozen baseline on 8351, error-row manifest, BEFORE of every bare 404/403/400/409/429/500 under both User-Agents, the deep-link leak proven live and as red facts committed skipped, switch pins, starting test inventory
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 103-04-PLAN.md — Tracer: status-code re-execute for every environment, the navigation gate, the error endpoint for /Error and /Error/{code}, the copy map, a structural page in a minimal layout, the parity fact rewritten, the phase guard scaffold
+- [x] 103-04-PLAN.md — Tracer: status-code re-execute for every environment, the navigation gate, the error endpoint for /Error and /Error/{code}, the copy map, a structural page in a minimal layout, the parity fact rewritten, the phase guard scaffold
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 103-05-PLAN.md — Actions: Go back (same-site Referer), Home, Log out ending on login (Logout toLogin), Log in with a local return URL, Switch board for two or more boards; HEAD, POST, no-store, no active board, 409; the comparison helper
+- [x] 103-05-PLAN.md — Actions: Go back (same-site Referer), Home, Log out ending on login (Logout toLogin), Log in with a local return URL, Switch board for two or more boards; HEAD, POST, no-store, no active board, 409; the comparison helper
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 103-06-PLAN.md — Exception handler fixed with a fresh scope, the themed 500 with its Reference and nothing from the exception, the Reference in the log scope per the operator's choice, the themed 429, the page rendering when its helpers throw
+- [x] 103-06-PLAN.md — Exception handler fixed with a fresh scope, the themed 500 with its Reference and nothing from the exception, the Reference in the log scope per the operator's choice, the themed 429, the page rendering when its helpers throw
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 103-07-PLAN.md — Board-aware resolver through both callers: an access level and page per registry route (still 18), role and page narrowing with the SuperAdmin flag, the leak's board-level facts enabled, the facts that break rewritten in the same commit
+- [x] 103-07-PLAN.md — Board-aware resolver through both callers: an access level and page per registry route (still 18), role and page narrowing with the SuperAdmin flag, the leak's board-level facts enabled, the facts that break rewritten in the same commit
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 103-08-PLAN.md — Resolver pins: every route's access level and page (with a drift guard against the controllers' page attributes), both route parsers, every narrowing rule at unit level, and the board-level refusals proven live on p103 data
+- [x] 103-08-PLAN.md — Resolver pins: every route's access level and page (with a drift guard against the controllers' page attributes), both route parsers, every narrowing rule at unit level, and the board-level refusals proven live on p103 data
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 103-09-PLAN.md — Record-level visibility in the cross-board query (shop status and window shared with Shop/Details, quest ownership and completion, character ownership, hidden contacts), parity facts, every reproduction fact enabled, the phase 99 leak closed live
+- [x] 103-09-PLAN.md — Record-level visibility in the cross-board query (shop status and window shared with Shop/Details, quest ownership and completion, character ownership, hidden contacts), parity facts, every reproduction fact enabled, the phase 99 leak closed live
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
-- [ ] 103-10-PLAN.md — Agreement matrix over route, role and record state judged by each real page, themed parity pairs per kind, picker pairs, hidden and missing 404 bodies identical live
+- [x] 103-10-PLAN.md — Agreement matrix over route, role and record state judged by each real page, themed parity pairs per kind, picker pairs, hidden and missing 404 bodies identical live
 
 **Wave 11** *(blocked on Wave 10 completion)*
 
-- [ ] 103-11-PLAN.md — Gate 1 mockups M1 to M11 on desktop and phone (Directions A and B, every variant and viewer, stress and focus frames, look-check tables, proposals), copy read from the structural build, fixture data only
+- [x] 103-11-PLAN.md — Gate 1 mockups M1 to M11 on desktop and phone (Directions A and B, every variant and viewer, stress and focus frames, look-check tables, proposals), copy read from the structural build, fixture data only
 
 **Wave 12** *(blocked on Wave 11 completion)*
 
-- [ ] 103-12-PLAN.md — Gate 1 local sheet with items 1 to 14 (1, 2, 3 and 12 have no default), settled answers, deviations and assumptions; Gate 1 (operator; redraw loop)
+- [x] 103-12-PLAN.md — Gate 1 local sheet with items 1 to 14 (1, 2, 3 and 12 have no default), settled answers, deviations and assumptions; Gate 1 (operator; redraw loop)
 
 **Wave 13** *(blocked on Wave 12 completion)*
 
-- [ ] 103-13-PLAN.md — Desktop look as approved: the minimal layout's brand-only chrome, error.css, error-actions.js, the final view for every variant and viewer, the phase scanners with self-tests
+- [x] 103-13-PLAN.md — Desktop look as approved: the minimal layout's brand-only chrome, error.css, error-actions.js, the final view for every variant and viewer, the phase scanners with self-tests
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
-- [ ] 103-14-PLAN.md — Phone twin as approved: _Layout.Error.Mobile, ErrorPage.Mobile, error.mobile.css (no media query), phone order, content equivalence with the desktop view, 44px targets
+- [x] 103-14-PLAN.md — Phone twin as approved: _Layout.Error.Mobile, ErrorPage.Mobile, error.mobile.css (no media query), phone order, content equivalence with the desktop view, 44px targets
 
 **Wave 15** *(blocked on Wave 14 completion)*
 
-- [ ] 103-15-PLAN.md — AccessDenied folded into the shared page as its 403 variant (URL and cookie path unchanged, today's words, status per the operator, scripts keep today's status), the old view deleted, account guards rewritten to the same intent
+- [x] 103-15-PLAN.md — AccessDenied folded into the shared page as its 403 variant (URL and cookie path unchanged, today's words, status per the operator, scripts keep today's status), the old view deleted, account guards rewritten to the same intent
 
 **Wave 16** *(blocked on Wave 15 completion)*
 
-- [ ] 103-16-PLAN.md — Closing guards: zero census, the phase file list free of planning references, no reproduction fact skipped, no test deleted, untouched shared files, seams, no writes and no new logging
+- [x] 103-16-PLAN.md — Closing guards: zero census, the phase file list free of planning references, no reproduction fact skipped, no test deleted, untouched shared files, seams, no writes and no new logging
 
 **Wave 17** *(blocked on Wave 16 completion)*
 
-- [ ] 103-17-PLAN.md — Closing sweep: final AFTER against BEFORE under both User-Agents, the accessibility bar, every action clicked through, script callers unchanged, the leak closed live, deferred items, phase 99's leak row resolved
+- [x] 103-17-PLAN.md — Closing sweep: final AFTER against BEFORE under both User-Agents, the accessibility bar, every action clicked through, script callers unchanged, the leak closed live, deferred items, phase 99's leak row resolved
 
 **Wave 18** *(blocked on Wave 17 completion)*
 
-- [ ] 103-18-PLAN.md — Gate 2 local sheet with every pair, exception, text change and deviation, Gate 2 (operator, gap-closure loop), minor release hand-off (provisionally v6.6.0; the operator opens the PR; no PR, tag or push by any plan)
+- [x] 103-18-PLAN.md — Gate 2 local sheet with every pair, exception, text change and deviation, Gate 2 (operator, gap-closure loop), minor release hand-off (provisionally v6.6.0; the operator opens the PR; no PR, tag or push by any plan)
+
+### Phase 104: Spectator event signup
+
+**Goal:** A member can answer an event as a spectator, a fourth choice beside Yes, Maybe and No, and the event's signup list shows spectators apart from players. Feature request from a board user relayed by the operator. Left to discuss-phase: whether spectators count in attendance totals and the availability overviews, whether the choice also applies to quest signups (where it would touch seats and the waitlist), and how the calendar feed labels a spectator answer.
+**Requirements**: TBD (CONTEXT decisions D-01..D-11 serve as each plan's requirements)
+**Depends on:** Phase 103
+**Plans:** 20 plans
+
+Plans:
+
+Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-11 serve as each plan's requirements. The spectator answer is stored by appending `Spectator = 3` to the shared `VoteType`; quest date votes are confined by backstops that land before the member exists. The user accepted at plan review (2026-12-03) the single extension of the `CalendarFeedWriterTests` member-count tripwire from 3 to 4. On 2026-12-03 the phase was re-planned to the project's UI phase standard (operator checkpoint, p104 fixtures, BEFORE captures, the server work, Gate 1, one slice per area, closing guards and sweep, Gate 2 and hand-off), keeping the reviewed server content and running every plan serially, one per wave.
+
+**Wave 1**
+
+- [ ] 104-01-PLAN.md — Opening operator checkpoint: phase 103 finished in this checkout, SQL Server at 1433, ports 8360/8361, p104 fixtures and the review tooling approved in one message; scratch root with forced email suppression; both-layout capture tracer; every planning-time baseline re-taken; begin-phase
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 104-02-PLAN.md — p104 players-only fixtures through the app's forms and answer buttons: four P104 boards, 27 p104 accounts, the events and answers the BEFORE captures need
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 104-03-PLAN.md — Frozen baseline on 8361, the manifest of every page and state, BEFORE on desktop 1440/1024/320 and phone 390, the answer row measured, the starting test inventory
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 104-04-PLAN.md — The "Allow spectators" option stored: `AllowSpectators` on events and series, the `AddEventSpectators` migration backfilled off, Create persistence facts
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 104-05-PLAN.md — Quest containment below the controller: `IsQuestVote` with its tripwire, and domain and repository backstops on every quest date-vote write, signup creation included
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 104-06-PLAN.md — `VoteType.Spectator`, the two tripwire extensions, Edit copying the option, the `SetAvailability` refusal (facts post the numeric 3 the page sends), the retained spectator, and the three quest controller guards
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 104-07-PLAN.md — Repository backstop for the spectator answer; campaign rows stay unconfirmed Yes; a board move keeps the option and the answers
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 104-08-PLAN.md — Overview data: the Spectator cell state with its classification tripwire, `SpectatorCount`, and `AllowSpectators` on the row view model (no view change)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 104-09-PLAN.md — Calendar feed: the " (spectating)" title suffix, nothing else about the entry changes
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 104-10-PLAN.md — Recurring series carry the option on create, first pass, top-up and "this and future" edits
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [ ] 104-11-PLAN.md — Spectator fixtures through the app's own Edit and answer endpoints: allow flags, 0/1/3/12 spectators, the longest summary, the option switched off with spectators kept
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 104-12-PLAN.md — Gate 1 mockups m1 to m12 from real fixture renders, desktop and phone beside BEFORE, every Gate 1 option drawn, scanned and look-checked
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
+- [ ] 104-13-PLAN.md — Gate 1 local sheet with items 1 to 14 and the answer builder; Gate 1 (operator; item 1 amends D-06 only on an explicit yes; redraw loop)
+
+**Wave 14** *(blocked on Wave 13 completion)*
+
+- [ ] 104-14-PLAN.md — Event Details slice: Spectate button and badge, the four-button group in its own class, spectators apart in Who's Coming, empty states, retained line, approved copy, `event-details.css`, EVTAVAIL-01 note
+
+**Wave 15** *(blocked on Wave 14 completion)*
+
+- [ ] 104-15-PLAN.md — Board Availability and My Agenda slice: the Spectator cell through the shared partial on both layouts, the legend per item 8, item 12's columns, item 11's render facts
+
+**Wave 16** *(blocked on Wave 15 completion)*
+
+- [ ] 104-16-PLAN.md — Board Availability slice: the "· N Spectating" figure per item 9, the attendance width and the phone summary cap
+
+**Wave 17** *(blocked on Wave 16 completion)*
+
+- [ ] 104-17-PLAN.md — Create and Edit slice: the "Allow spectators" row per item 10 with its help text, desktop and phone
+
+**Wave 18** *(blocked on Wave 17 completion)*
+
+- [ ] 104-18-PLAN.md — Closing guards: planning references, inline code and token-only sheets with self-tests, the vendor-utility trap, quest and feed paths as decided, untouched shared files, no test deleted
+
+**Wave 19** *(blocked on Wave 18 completion)*
+
+- [ ] 104-19-PLAN.md — Closing sweep: final AFTER of every row on both layouts against BEFORE, the accessibility bar, zero-difference checks, the live click-through, deferred items
+
+**Wave 20** *(blocked on Wave 19 completion)*
+
+- [ ] 104-20-PLAN.md — Gate 2 local sheet with every pair and residual (the Spectate boundary accept among them); Gate 2 (operator, gap-closure loop); minor release hand-off, provisionally v6.7.0, with no PR, tag or merge by any plan

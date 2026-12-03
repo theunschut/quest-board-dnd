@@ -165,8 +165,14 @@ builder.Services.AddRateLimiter(options =>
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        await context.HttpContext.Response.WriteAsync(
-            "Too many requests. Please try again later.", cancellationToken);
+
+        // A browser navigation gets the themed page from the status-code pages middleware, which
+        // only renders over a response with no body; every other caller keeps the plain sentence.
+        if (!BrowserNavigation.IsDocumentNavigation(context.HttpContext.Request))
+        {
+            await context.HttpContext.Response.WriteAsync(
+                "Too many requests. Please try again later.", cancellationToken);
+        }
     };
 });
 
@@ -344,12 +350,24 @@ app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error");
+    // The error page runs in a fresh scope: a request whose save failed leaves its own database
+    // context unusable, and the page must not share it.
+    app.UseExceptionHandler(new ExceptionHandlerOptions
+    {
+        ExceptionHandlingPath = "/Error",
+        CreateScopeForErrors = true
+    });
     app.UseHsts();
 }
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+// Every environment gets themed status pages for a browser navigation that ends in a bodiless 4xx or
+// 5xx; the developer exception page stays Development's answer to an unhandled exception. The gate
+// right after it turns the pages off for anything that is not a page request (scripts, images, the
+// calendar feed, the job dashboard, the health endpoint) so those keep their bare status.
+app.UseStatusCodePagesWithReExecute("/Error/{0}", createScopeForStatusCodePages: true);
+app.UseMiddleware<ErrorPageGateMiddleware>();
 app.UseMiddleware<MobileDetectionMiddleware>();
 
 app.UseRouting();

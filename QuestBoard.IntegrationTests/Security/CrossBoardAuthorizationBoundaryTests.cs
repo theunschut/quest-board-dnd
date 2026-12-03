@@ -9,10 +9,11 @@ namespace QuestBoard.IntegrationTests.Security;
 /// switched to, not the board that was active when the request began. The middleware runs before
 /// authorization precisely so this is true; these facts are what make that pipeline position a
 /// tested contract rather than a comment in Program.cs. Two directional facts pin both halves --
-/// the role that must now pass, and the role that must still be refused -- and two further facts
-/// prove the resolver itself never consults roles at all: an entity the landed page refuses to
-/// serve still resolves and still switches the board, because the lookup only ever answers which
-/// board owns an id, never whether the viewer should see what is there.
+/// the role that must now pass, and the role that must never be switched there at all, because the
+/// resolver only offers a board where the viewer's role can open the page. Further facts
+/// cover the rules that depend on the record itself: a Draft shop item is not switched to for a
+/// Player of its board and is for a Dungeon Master of it, while an entity kind with no record rule
+/// (a cancelled event) still resolves and leaves the landed page to decide.
 /// </summary>
 public class CrossBoardAuthorizationBoundaryTests(CrossBoardWebApplicationFactory factory)
     : IClassFixture<CrossBoardWebApplicationFactory>
@@ -121,22 +122,25 @@ public class CrossBoardAuthorizationBoundaryTests(CrossBoardWebApplicationFactor
     }
 
     [Fact]
-    public async Task DungeonMasterOnActiveBoard_PlayerOnTargetBoard_IsRefusedTheQuestEditPage()
+    public async Task DungeonMasterOnActiveBoard_PlayerOnTargetBoard_IsNotSwitchedAndGetsTheAnswerANonexistentIdGets()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var (client, _, questId) = await SeedViewerAsDmOnActiveBoardAndPlayerOnTargetBoardAsync(suffix);
+        await ErrorPageComparison.PrimeAsync(client);
 
-        var response = await client.SendAsync(NavigationGet($"/Quest/Edit/{questId}"), TestContext.Current.CancellationToken);
+        // The resolver only offers a board where the viewer's role can open the page. Here the viewer is
+        // only a Player on the board that holds the quest, so the link is answered exactly as a link to an
+        // id that does not exist, and the active board stays where it was. The nonexistent id goes first so
+        // the second request starts from the same state.
+        var nonexistent = await client.SendAsync(NavigationGet($"/Quest/Edit/{int.MaxValue}"), TestContext.Current.CancellationToken);
+        var refused = await client.SendAsync(NavigationGet($"/Quest/Edit/{questId}"), TestContext.Current.CancellationToken);
 
-        // The lookup does not consult roles at all -- it answers only which board owns the id,
-        // and the board switch happens regardless of the outcome the page then reaches. This is
-        // precisely why the lookup can be audited in one file: it is never the thing deciding who
-        // gets refused.
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Redirect, HttpStatusCode.Unauthorized);
+        await ErrorPageComparison.AssertIndistinguishableAsync(refused, nonexistent);
 
         var followUp = await client.SendAsync(NavigationGet("/quests"), TestContext.Current.CancellationToken);
         var followUpBody = await followUp.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        followUpBody.Should().Contain($"BoundaryRefuseQuest{suffix}", because: "the board must have switched to Board B even though the page then refused the viewer");
+        followUpBody.Should().NotContain($"BoundaryRefuseQuest{suffix}", because: "the board must not have switched to a board whose page the viewer's role would refuse");
+        followUpBody.Should().NotContain("board-switch-toast");
     }
 
     [Fact]
@@ -212,7 +216,7 @@ public class CrossBoardAuthorizationBoundaryTests(CrossBoardWebApplicationFactor
             boardBId = boardB.Id;
 
             // A Draft: the shop page shows it only to the board's Dungeon Masters and Admins, and the
-            // resolver still switches the board without consulting that rule.
+            // resolver applies that same rule before it switches the board.
             var draftItem = new ShopItemEntity
             {
                 Name = $"BoundaryDraftItem{suffix}",
@@ -241,27 +245,26 @@ public class CrossBoardAuthorizationBoundaryTests(CrossBoardWebApplicationFactor
     }
 
     [Fact]
-    public async Task ResolvedDraftShopItem_SwitchesTheBoardAndLetsThePageDecideForItself()
+    public async Task ResolvedDraftShopItem_ForAPlayerOfThatBoard_IsNotSwitchedAndGetsTheAnswerANonexistentIdGets()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var (client, shopItemId) = await SeedViewerAndDraftShopItemOnTargetBoardAsync(suffix, GroupRole.Player);
+        await ErrorPageComparison.PrimeAsync(client);
 
-        var response = await client.SendAsync(NavigationGet($"/Shop/Details/{shopItemId}"), TestContext.Current.CancellationToken);
+        // A Draft is shown only to the board's Dungeon Masters and Admins, so the link is answered exactly as a
+        // link to an id that does not exist, and the active board stays where it was. The nonexistent id goes
+        // first so the second request starts from the same state.
+        var nonexistent = await client.SendAsync(NavigationGet($"/Shop/Details/{int.MaxValue}"), TestContext.Current.CancellationToken);
+        var refused = await client.SendAsync(NavigationGet($"/Shop/Details/{shopItemId}"), TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound, because: "the shop page, not the resolver, refuses a Draft to a Player of the board it lives on");
-        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        await ErrorPageComparison.AssertIndistinguishableAsync(refused, nonexistent);
+        var body = await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         body.Should().NotContain($"BoundaryDraftItem{suffix}");
 
-        // The refusal renders no page, so the one-shot switch notice, with its link back to Board A, shows on the
-        // next page instead. That page proves the switch outlived the refusal; the one after it, with the notice
-        // spent, proves the board did not stay on Board A.
         var followUp = await client.SendAsync(NavigationGet("/quests"), TestContext.Current.CancellationToken);
         var followUpBody = await followUp.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        followUpBody.Should().Contain($"BoundaryShopBoardB{suffix}", because: "the switch made before the refusal still holds");
-
-        var settled = await client.SendAsync(NavigationGet("/quests"), TestContext.Current.CancellationToken);
-        var settledBody = await settled.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        settledBody.Should().NotContain("EuphoriaInn", because: "the board must not have half-switched back to Board A");
+        followUpBody.Should().NotContain($"BoundaryShopBoardB{suffix}", because: "the board must not have switched to a board whose Draft the viewer may not see");
+        followUpBody.Should().NotContain("board-switch-toast");
     }
 
     [Fact]

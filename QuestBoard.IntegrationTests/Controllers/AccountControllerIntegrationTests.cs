@@ -1,7 +1,10 @@
 using QuestBoard.Domain.Interfaces;
 using QuestBoard.IntegrationTests.Helpers;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using System.Net;
 using System.Text;
 
@@ -24,16 +27,30 @@ public class AccountControllerIntegrationTests(WebApplicationFactoryBase factory
     }
 
     [Fact]
-    public async Task AccessDenied_Get_ShouldReturnSuccessWithGeneralizedCopy()
+    public async Task AccessDenied_Get_AsANavigation_ShouldReturnForbiddenWithGeneralizedCopy()
     {
         // Act
-        var response = await _client.GetAsync("/Account/AccessDenied", TestContext.Current.CancellationToken);
+        var request = new HttpRequestMessage(HttpMethod.Get, "/Account/AccessDenied");
+        request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        request.Headers.TryAddWithoutValidation("Sec-Fetch-Dest", "document");
+        var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var content = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var content = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         content.Should().Contain("You Don't Have Permission");
         content.Should().NotContain("Dungeon Master");
+    }
+
+    // A refused request is sent to this one address by the cookie handler; the page that answers there may
+    // change, the address may not, or every refusal would land on a missing page.
+    [Fact]
+    public void IdentityCookie_StillSendsEveryRefusalToTheAccessDeniedAddress()
+    {
+        var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+
+        options.AccessDeniedPath.Value.Should().Be("/Account/AccessDenied");
     }
 
     // Public self-registration was removed — the route
@@ -258,6 +275,60 @@ public class AccountControllerIntegrationTests(WebApplicationFactoryBase factory
 
         // Assert
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Redirect, HttpStatusCode.Found, HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Logout_Post_WithToLogin_RedirectsToTheLoginPage()
+    {
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(factory);
+        var getResponse = await client.GetAsync("/Account/Profile", TestContext.Current.CancellationToken);
+        var (token, cookieValue) = await AntiForgeryHelper.ExtractAntiForgeryTokenAsync(getResponse);
+        if (!string.IsNullOrEmpty(cookieValue))
+        {
+            client.DefaultRequestHeaders.Add("Cookie", $".AspNetCore.Antiforgery={cookieValue}");
+        }
+
+        var formContent = AntiForgeryHelper.CreateFormContentWithAntiForgeryToken(
+            new Dictionary<string, string> { ["toLogin"] = "true" },
+            token);
+
+        var response = await client.PostAsync("/Account/Logout", formContent, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.OriginalString.Should().Be("/Account/Login");
+    }
+
+    [Fact]
+    public async Task Logout_Post_WithoutToLogin_RedirectsToTheHomePage()
+    {
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(factory);
+        var getResponse = await client.GetAsync("/Account/Profile", TestContext.Current.CancellationToken);
+        var (token, cookieValue) = await AntiForgeryHelper.ExtractAntiForgeryTokenAsync(getResponse);
+        if (!string.IsNullOrEmpty(cookieValue))
+        {
+            client.DefaultRequestHeaders.Add("Cookie", $".AspNetCore.Antiforgery={cookieValue}");
+        }
+
+        var response = await client.PostAsync(
+            "/Account/Logout",
+            AntiForgeryHelper.CreateFormContentWithAntiForgeryToken([], token),
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.OriginalString.Should().Be("/");
+    }
+
+    [Fact]
+    public async Task Logout_Get_NeverSignsAnyoneOut()
+    {
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(factory);
+
+        var logout = await client.GetAsync("/Account/Logout?toLogin=true", TestContext.Current.CancellationToken);
+        var profile = await client.GetAsync("/Account/Profile", TestContext.Current.CancellationToken);
+
+        logout.StatusCode.Should().NotBe(HttpStatusCode.Redirect);
+        logout.StatusCode.Should().NotBe(HttpStatusCode.OK);
+        profile.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     // ForgotPassword GET renders the email-entry form (mirrors Login_Get).

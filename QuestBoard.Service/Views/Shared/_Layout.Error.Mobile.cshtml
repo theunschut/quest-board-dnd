@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - D&D Quest Board</title>
+    <link rel="preload" href="~/lib/bootstrap-5.3.8/css/bootstrap.min.css" as="style" />
+    <link rel="preload" href="~/lib/fontawesome-6.7.2/css/all.min.css" as="style" />
+    <link rel="preload" href="~/lib/cinzel/cinzel-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/base.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/shell.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/shell.mobile.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="d-flex flex-column min-vh-100 mobile-layout">
+<a class="visually-hidden-focusable skip-link" href="#main-content">Skip to main content</a>
+
+@* The phone error page reads nothing about the viewer's board, so the bar scrolls with the page and carries only the
+   brand, which leads home: no menu button and no drawer. *@
+<header>
+<nav class="navbar navbar-dark chrome" aria-label="Main">
+    <div class="container-fluid px-3">
+        <a class="navbar-brand" href="/"><i class="fas fa-dice-d20" aria-hidden="true"></i> Quest Board</a>
+    </div>
+</nav>
+</header>
+
+<main id="main-content" tabindex="-1" class="container-fluid px-2 mt-2 flex-grow-1">
+    @RenderBody()
+</main>
+
+<partial name="_Footer.Mobile" />
+
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
