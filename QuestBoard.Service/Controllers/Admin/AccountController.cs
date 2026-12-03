@@ -5,9 +5,11 @@ using QuestBoard.Service.Controllers.QuestBoard;
 using QuestBoard.Service.Helpers;
 using QuestBoard.Service.Jobs;
 using QuestBoard.Service.ViewModels.AccountViewModels;
+using QuestBoard.Service.ViewModels.ErrorViewModels;
 using AutoMapper;
 using Hangfire;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
@@ -40,11 +42,27 @@ public class AccountController(
         return View();
     }
 
+    /// <summary>
+    /// Where the cookie handler sends every refused request: the shared error page's refusal variant, built by
+    /// the same factory as every other error page. A signed-out viewer's Log in carries the refused page as its
+    /// return address only when it is local to this site.
+    /// </summary>
     [HttpGet]
     [AllowAnonymous]
-    public IActionResult AccessDenied()
+    public IActionResult AccessDenied(string? returnUrl = null)
     {
-        return View();
+        var isAuthenticated = User.Identity?.IsAuthenticated == true;
+        var model = ErrorPageViewModel.ForRequest(
+            HttpContext,
+            StatusCodes.Status403Forbidden,
+            localReturnUrl: !isAuthenticated && Url.IsLocalUrl(returnUrl) ? returnUrl : null);
+
+        // A browser showing the page is told the request was refused. A script that followed a refusal
+        // redirect keeps the 200 it has always received here, so its own success check does not change.
+        if (BrowserNavigation.IsDocumentNavigation(Request))
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+
+        return View("ErrorPage", model);
     }
 
     [HttpPost]

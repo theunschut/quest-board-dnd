@@ -32,12 +32,11 @@ public class ErrorController(ILogger<ErrorController> logger) : Controller
             return new StatusCodeResult(status);
 
         var isAuthenticated = User.Identity?.IsAuthenticated == true;
-        var model = ErrorPageViewModel.For(
+        var model = ErrorPageViewModel.ForRequest(
+            HttpContext,
             status,
-            isAuthenticated,
-            backHref: BrowserNavigation.SameSiteLocalReferer(Request),
+            localReturnUrl: isAuthenticated ? null : LocalReturnUrl(status),
             showSwitchBoard: status == 404 && isAuthenticated && await ViewerBelongsToSeveralBoardsAsync(),
-            loginReturnUrl: isAuthenticated ? null : LocalReturnUrl(status),
             // The id the hosting layer logs as RequestId, so a quoted reference can be found in the
             // service log. Nothing from the exception itself is read.
             reference: status == 500 ? HttpContext.TraceIdentifier : null);

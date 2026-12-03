@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Http;
+using QuestBoard.Service.Helpers;
+
 namespace QuestBoard.Service.ViewModels.ErrorViewModels;
 
 /// <summary>
@@ -56,6 +59,29 @@ public class ErrorPageViewModel
     /// log can be searched for it. Nothing about the exception itself ever goes into the model.
     /// </summary>
     public string? Reference { get; init; }
+
+    /// <summary>
+    /// The page for a request, built the same way wherever an error page is answered: the viewer's own sign-in
+    /// state, Go back only from a same-site Referer, and a return address for Log in only for a signed-out viewer.
+    /// The caller supplies <paramref name="localReturnUrl"/> already checked to be local; it is dropped for a
+    /// signed-in viewer, who is offered Log out instead.
+    /// </summary>
+    public static ErrorPageViewModel ForRequest(
+        HttpContext context,
+        int statusCode,
+        string? localReturnUrl = null,
+        bool showSwitchBoard = false,
+        string? reference = null)
+    {
+        var isAuthenticated = context.User.Identity?.IsAuthenticated == true;
+        return For(
+            statusCode,
+            isAuthenticated,
+            backHref: BrowserNavigation.SameSiteLocalReferer(context.Request),
+            showSwitchBoard: showSwitchBoard && isAuthenticated,
+            loginReturnUrl: isAuthenticated ? null : localReturnUrl,
+            reference: reference);
+    }
 
     public static ErrorPageViewModel For(
         int statusCode,

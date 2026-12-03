@@ -1,7 +1,10 @@
 using QuestBoard.Domain.Interfaces;
 using QuestBoard.IntegrationTests.Helpers;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using System.Net;
 using System.Text;
 
@@ -24,16 +27,30 @@ public class AccountControllerIntegrationTests(WebApplicationFactoryBase factory
     }
 
     [Fact]
-    public async Task AccessDenied_Get_ShouldReturnSuccessWithGeneralizedCopy()
+    public async Task AccessDenied_Get_AsANavigation_ShouldReturnForbiddenWithGeneralizedCopy()
     {
         // Act
-        var response = await _client.GetAsync("/Account/AccessDenied", TestContext.Current.CancellationToken);
+        var request = new HttpRequestMessage(HttpMethod.Get, "/Account/AccessDenied");
+        request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        request.Headers.TryAddWithoutValidation("Sec-Fetch-Dest", "document");
+        var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var content = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var content = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         content.Should().Contain("You Don't Have Permission");
         content.Should().NotContain("Dungeon Master");
+    }
+
+    // A refused request is sent to this one address by the cookie handler; the page that answers there may
+    // change, the address may not, or every refusal would land on a missing page.
+    [Fact]
+    public void IdentityCookie_StillSendsEveryRefusalToTheAccessDeniedAddress()
+    {
+        var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+
+        options.AccessDeniedPath.Value.Should().Be("/Account/AccessDenied");
     }
 
     // Public self-registration was removed — the route

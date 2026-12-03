@@ -833,6 +833,150 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
 
         AnchorTag(body, "/Account/Login").Should().BeNull();
     }
+
+    // ---- The access-denied address as the shared page's refusal variant ---------------------------------------
+
+    private const string AccessDenied = "/Account/AccessDenied";
+
+    private const string MemberRefusal =
+        "If you believe you should have access to this page, please contact an administrator.";
+
+    private const string AnonymousRefusal = "Please log in to access this page.";
+
+    // A script's fetch: no HTML in Accept and an empty destination, as every page script sends.
+    private static HttpRequestMessage ScriptRequest(string url)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.TryAddWithoutValidation("Accept", "*/*");
+        request.Headers.TryAddWithoutValidation("Sec-Fetch-Dest", "empty");
+        request.Headers.TryAddWithoutValidation("Sec-Fetch-Mode", "cors");
+        return request;
+    }
+
+    [Fact]
+    public async Task AccessDenied_ForASignedInNavigation_AnswersForbiddenWithTheSharedRefusalPage()
+    {
+        var client = await SignedInClientWithBoardsAsync("denyauth", boards: 1);
+
+        var (status, body) = await SendAsync(client, DesktopNavigation(AccessDenied));
+        var text = WebUtility.HtmlDecode(body);
+
+        status.Should().Be(HttpStatusCode.Forbidden);
+        body.Should().Contain("class=\"error-page error-page--403\"");
+        body.Should().MatchRegex("<div class=\"error-seal\">\\s*<i class=\"fas fa-lock\" aria-hidden=\"true\"></i>");
+        Regex.Matches(body, "<h1\\b").Count.Should().Be(1);
+        WebUtility.HtmlDecode(Regex.Match(body, "<h1\\b[^>]*>(?<t>.*?)</h1>", RegexOptions.Singleline).Groups["t"].Value.Trim())
+            .Should().Be("You Don't Have Permission");
+        text.Should().MatchRegex("<title>\\s*You Don't Have Permission - ");
+        text.Should().Contain("Error 403");
+        text.Should().Contain(MemberRefusal);
+        text.Should().NotContain(AnonymousRefusal);
+        text.Should().NotContain("Dungeon Master");
+        LinksSheet(body, "error.css").Should().BeTrue();
+        body.Should().NotContain("account.css");
+        string.Join("|", Buttons(ActionRow(body)).Select(b => $"{b.Label}:{b.Role}"))
+            .Should().Be("Go back:secondary|Log out:secondary|Home:primary");
+    }
+
+    [Fact]
+    public async Task AccessDenied_ForAScriptThatFollowedARefusal_KeepsTheOkStatusItAlwaysSaw()
+    {
+        var client = await SignedInClientWithBoardsAsync("denyscript", boards: 1);
+
+        var (status, _) = await SendAsync(client, ScriptRequest(AccessDenied + "?ReturnUrl=%2FShopManagement"));
+
+        status.Should().Be(HttpStatusCode.OK, "a script's own success check must not change because a browser now sees 403");
+    }
+
+    [Fact]
+    public async Task PlayerOnADungeonMasterPage_IsStillRedirectedToAccessDenied_AndLandsOnTheSharedRefusalPage()
+    {
+        var client = await SignedInClientWithBoardsAsync("denyplayer", boards: 1);
+
+        var refusal = await client.SendAsync(DesktopNavigation("/ShopManagement"), TestContext.Current.CancellationToken);
+
+        refusal.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var location = refusal.Headers.Location!;
+        var target = location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString;
+        target.Should().StartWith(AccessDenied + "?ReturnUrl=");
+        target.Should().Contain("ShopManagement");
+
+        var (status, body) = await SendAsync(client, DesktopNavigation(target));
+
+        status.Should().Be(HttpStatusCode.Forbidden);
+        body.Should().Contain("class=\"error-page error-page--403\"");
+        WebUtility.HtmlDecode(body).Should().Contain(MemberRefusal);
+        body.Should().NotContain("ShopManagement", "the refusal never echoes the page that was refused");
+    }
+
+    [Fact]
+    public async Task AccessDenied_SignedOut_OffersLogInAsThePrimaryWithNoReturnUrlAndHomeNeutral()
+    {
+        var (status, body) = await SendAsync(factory.CreateClient(), DesktopNavigation(AccessDenied));
+        var text = WebUtility.HtmlDecode(body);
+
+        status.Should().Be(HttpStatusCode.Forbidden);
+        text.Should().Contain(AnonymousRefusal);
+        text.Should().NotContain("please contact an administrator");
+        string.Join("|", Buttons(ActionRow(body)).Select(b => $"{b.Label}:{b.Role}"))
+            .Should().Be("Go back:secondary|Log in:primary|Home:secondary");
+        var anchor = AnchorTag(ActionRow(body), "/Account/Login");
+        anchor.Should().NotBeNull();
+        anchor.Should().Contain("href=\"/Account/Login\"").And.NotContain("eturnUrl");
+        Regex.Matches(body, "btn-primary").Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AccessDenied_SignedOut_CarriesALocalReturnUrlIntoLogIn()
+    {
+        var (_, body) = await SendAsync(factory.CreateClient(), DesktopNavigation(AccessDenied + "?ReturnUrl=%2FShopManagement"));
+
+        var anchor = AnchorTag(ActionRow(body), "/Account/Login");
+        anchor.Should().NotBeNull();
+        anchor.Should().Contain("href=\"/Account/Login?returnUrl=%2FShopManagement\"");
+    }
+
+    [Theory]
+    [InlineData("https%3A%2F%2Fevil.example%2FShop")]
+    [InlineData("%2F%2Fevil.example%2FShop")]
+    [InlineData("%2F%5Cevil.example%2FShop")]
+    [InlineData("javascript%3Aalert(1)")]
+    public async Task AccessDenied_SignedOut_NeverCarriesAReturnUrlThatLeavesTheSite(string returnUrl)
+    {
+        var (status, body) = await SendAsync(factory.CreateClient(), DesktopNavigation(AccessDenied + "?ReturnUrl=" + returnUrl));
+
+        status.Should().Be(HttpStatusCode.Forbidden);
+        var anchor = AnchorTag(ActionRow(body), "/Account/Login");
+        anchor.Should().NotBeNull();
+        anchor.Should().NotContain("eturnUrl");
+        body.Should().NotContain("evil.example").And.NotContain("javascript");
+    }
+
+    [Fact]
+    public async Task AccessDenied_SignedIn_NeverCarriesTheReturnUrl()
+    {
+        var client = await SignedInClientWithBoardsAsync("denyreturn", boards: 1);
+
+        var (_, body) = await SendAsync(client, DesktopNavigation(AccessDenied + "?ReturnUrl=%2FShopManagement"));
+
+        AnchorTag(body, "/Account/Login").Should().BeNull();
+        body.Should().NotContain("ShopManagement");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AccessDenied_AnswersTheSamePageAsTheErrorEndpointsRefusal(bool signedIn)
+    {
+        var client = signedIn ? await SignedInClientWithBoardsAsync("denysame", boards: 1) : factory.CreateClient();
+        await ErrorPageComparison.PrimeAsync(client);
+
+        var (deniedStatus, denied) = await SendAsync(client, DesktopNavigation(AccessDenied));
+        var (errorStatus, error) = await SendAsync(client, DesktopNavigation("/Error/403"));
+
+        deniedStatus.Should().Be(errorStatus);
+        ErrorPageComparison.AssertSameBody(denied, error);
+    }
 }
 
 /// <summary>
