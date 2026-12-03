@@ -5,6 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 @.claude/project-overview.md
 @.claude/architecture.md
 @.claude/rip-navigation.md
+@.claude/ui-phase-standard.md
+@.claude/release-workflow.md
 
 ## Branching
 
