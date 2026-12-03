@@ -493,6 +493,131 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
         Regex.Matches(body, "<h1\\b").Count.Should().Be(1);
     }
 
+    // ---- Every variant and viewer on the phone layout, and the phone saying what the desktop says --------------
+
+    // Each row as in the desktop matrix, with the phone's column order: the primary first, then Switch board when
+    // offered, then Go back, then Log out or Log in.
+    public static TheoryData<string, bool, int, string> PhoneButtonMatrix => new()
+    {
+        { Missing, true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
+        { Missing, true, 2, "Home:primary|Switch board:info|Go back:secondary|Log out:secondary" },
+        { "/Error/404", false, 0, "Home:primary|Go back:secondary|Log in:secondary" },
+        { "/Error/403", true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
+        { "/Error/403", false, 0, "Log in:primary|Home:secondary|Go back:secondary" },
+        { "/Error/400", true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
+        { "/Error/400", false, 0, "Home:primary|Go back:secondary|Log in:secondary" },
+        { "/Error/409", true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
+        { "/Error/409", false, 0, "Home:primary|Go back:secondary|Log in:secondary" },
+        { "/Error/429", true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
+        { "/Error/429", false, 0, "Home:primary|Go back:secondary|Log in:secondary" },
+        { "/Error/500", true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
+        { "/Error/500", false, 0, "Home:primary|Go back:secondary|Log in:secondary" },
+        { "/Error/418", true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
+        { "/Error/418", false, 0, "Home:primary|Go back:secondary|Log in:secondary" },
+        { "/Error/418", true, 2, "Home:primary|Go back:secondary|Log out:secondary" },
+    };
+
+    [Theory]
+    [MemberData(nameof(PhoneButtonMatrix))]
+    public async Task PhoneActionColumn_HoldsTheApprovedButtonsPrimaryFirstWithExactlyOnePrimary(
+        string url, bool signedIn, int boards, string expected)
+    {
+        var client = signedIn
+            ? await SignedInClientWithBoardsAsync("phonematrix", boards)
+            : factory.CreateClient();
+
+        var (_, body) = await SendAsync(client, PhoneNavigation(url));
+
+        body.Should().MatchRegex("<body class=\"[^\"]*\\bmobile-layout\\b", "a phone gets the phone layout");
+        var row = ActionRow(body);
+        row.Should().StartWith("class=\"error-actions d-grid gap-2\"", "the phone stacks the actions in one column");
+        var actual = string.Join("|", Buttons(row).Select(b => $"{b.Label}:{b.Role}"));
+        actual.Should().Be(expected);
+        Regex.Matches(body, "btn-primary").Count.Should().Be(1, "a page has one commit action");
+        Regex.Matches(body, "<h1\\b").Count.Should().Be(1);
+        ReferenceChip.Matches(body).Count.Should().Be(url == "/Error/500" ? 1 : 0, "only the server error carries a reference");
+        body.IndexOf("<hr>", StringComparison.Ordinal).Should().BeLessThan(
+            body.IndexOf("class=\"error-actions", StringComparison.Ordinal));
+    }
+
+    // Everything a reader takes from the page, independent of layout: the title, heading, docket line, sentence, variant
+    // and glyph, the reference (its id is the request's own trace identifier, so only its presence and wording are
+    // compared), the buttons as a set of label, role and starting visibility, and every address the actions lead to.
+    private static List<string> PageContent(string body)
+    {
+        string One(string label, string pattern)
+        {
+            var match = Regex.Match(body, pattern, RegexOptions.Singleline);
+            match.Success.Should().BeTrue($"the page carries its {label}");
+            return $"{label}: {WebUtility.HtmlDecode(Regex.Replace(match.Groups["v"].Value, "\\s+", " ")).Trim()}";
+        }
+
+        var content = new List<string>
+        {
+            One("title", "<title>(?<v>.*?)</title>"),
+            One("heading", "<h1\\b[^>]*>(?<v>.*?)</h1>"),
+            One("docket", "<span class=\"header-subtitle\">(?<v>.*?)</span>"),
+            One("sentence", "<p class=\"error-sentence\">(?<v>.*?)</p>"),
+            One("variant", "class=\"error-page error-page--(?<v>[a-z0-9]+)\""),
+            One("glyph", "<div class=\"error-seal\">\\s*<i class=\"fas (?<v>[a-z0-9-]+)\""),
+        };
+
+        var chips = ReferenceChip.Matches(body);
+        chips.Count.Should().BeLessThanOrEqualTo(1);
+        content.Add(chips.Count == 1 && chips[0].Groups["id"].Value.Trim().Length > 0
+            ? "reference: shown with its hint"
+            : "reference: none");
+
+        var row = ActionRow(body);
+        content.AddRange(Buttons(row)
+            .Select(b => $"button: {b.Label} {b.Role} {(b.Hidden ? "hidden" : "shown")}")
+            .OrderBy(b => b, StringComparer.Ordinal));
+        content.AddRange(Regex.Matches(row, "\\s(?:href|action)=\"(?<v>[^\"]*)\"")
+            .Select(m => $"target: {WebUtility.HtmlDecode(m.Groups["v"].Value)}")
+            .OrderBy(t => t, StringComparer.Ordinal));
+        return content;
+    }
+
+    public static TheoryData<string, bool, int, string?> EquivalenceRows => new()
+    {
+        { Missing, true, 1, null },
+        { Missing, true, 1, "http://localhost/Quests" },
+        { Missing, true, 2, null },
+        { "/Error/404", false, 0, null },
+        { "/Error/403", true, 1, null },
+        { "/Error/403", false, 0, null },
+        { "/Error/400", true, 1, null },
+        { "/Error/400", false, 0, null },
+        { "/Error/409", true, 1, null },
+        { "/Error/409", false, 0, null },
+        { "/Error/429", true, 1, null },
+        { "/Error/429", false, 0, null },
+        { "/Error/500", true, 1, null },
+        { "/Error/500", false, 0, null },
+        { "/Error/418", true, 1, null },
+        { "/Error/418", false, 0, null },
+        { "/Account/Logout?x=1", false, 0, null },
+    };
+
+    [Theory]
+    [MemberData(nameof(EquivalenceRows))]
+    public async Task PhoneAndDesktop_SayTheSameThingForEveryVariantAndViewer(
+        string url, bool signedIn, int boards, string? referer)
+    {
+        var client = signedIn
+            ? await SignedInClientWithBoardsAsync("equal", boards)
+            : factory.CreateClient();
+
+        var (desktopStatus, desktop) = await SendAsync(client, DesktopNavigation(url, referer));
+        var (phoneStatus, phone) = await SendAsync(client, PhoneNavigation(url, referer));
+
+        phone.Should().Contain("mobile-layout").And.Contain("error.mobile.css");
+        desktop.Should().NotContain("mobile-layout").And.NotContain("error.mobile.css");
+        phoneStatus.Should().Be(desktopStatus);
+        PageContent(phone).Should().Equal(PageContent(desktop),
+            "only the order and layout of the actions may differ between the phone and the desktop page");
+    }
+
     public static TheoryData<string, string, string> VariantGlyphs => new()
     {
         { "/Error/404", "404", "fa-compass" },

@@ -92,6 +92,9 @@ public class ErrorPagesGuardTests
         "QuestBoard.Service/wwwroot/css/error.css",
         "QuestBoard.Service/wwwroot/js/error-actions.js",
         "QuestBoard.IntegrationTests/Tests/UiFoundationLayerGuardTests.cs",
+        "QuestBoard.Service/Views/Shared/ErrorPage.Mobile.cshtml",
+        "QuestBoard.Service/Views/Shared/_Layout.Error.Mobile.cshtml",
+        "QuestBoard.Service/wwwroot/css/error.mobile.css",
     ];
 
     // Written as regex data, each forbidden shape built from fragments, so this file never holds the shapes it
@@ -171,18 +174,25 @@ public class ErrorPagesGuardTests
     private static readonly string[] ErrorViews =
     [
         "QuestBoard.Service/Views/Shared/ErrorPage.cshtml",
+        "QuestBoard.Service/Views/Shared/ErrorPage.Mobile.cshtml",
     ];
 
     private static readonly string[] ErrorLayouts =
     [
         "QuestBoard.Service/Views/Shared/_Layout.Error.cshtml",
+        "QuestBoard.Service/Views/Shared/_Layout.Error.Mobile.cshtml",
     ];
 
+    private const string DesktopErrorView = "QuestBoard.Service/Views/Shared/ErrorPage.cshtml";
+    private const string PhoneErrorView = "QuestBoard.Service/Views/Shared/ErrorPage.Mobile.cshtml";
     private const string DesktopErrorLayout = "QuestBoard.Service/Views/Shared/_Layout.Error.cshtml";
+    private const string PhoneErrorLayout = "QuestBoard.Service/Views/Shared/_Layout.Error.Mobile.cshtml";
+    private const string PhoneErrorSheet = CssRoot + "/error.mobile.css";
 
     private static readonly string[] ErrorSheets =
     [
         CssRoot + "/error.css",
+        PhoneErrorSheet,
     ];
 
     private static readonly string[] ErrorScripts =
@@ -190,8 +200,9 @@ public class ErrorPagesGuardTests
         "QuestBoard.Service/wwwroot/js/error-actions.js",
     ];
 
-    // The foundation, in the order every layout links it.
+    // The foundation, in the order every layout links it; the phone layout adds the phone shell straight after it.
     private static readonly string[] FoundationInOrder = ["app", "tokens", "base", "components", "shell"];
+    private static readonly string[] PhoneFoundationInOrder = [.. FoundationInOrder, "shell.mobile"];
 
     private static string StripCssComments(string css) => Regex.Replace(css, @"/\*[\s\S]*?\*/", " ");
 
@@ -297,17 +308,37 @@ public class ErrorPagesGuardTests
     // else (no legacy sheet, no phone sheet), then the Styles section after the last link.
     private static List<string> DesktopCascadeBreaks(string layout)
     {
+        var breaks = CascadeBreaks(layout, FoundationInOrder);
+        if (StripRazorAndHtmlComments(layout).Contains("mobile.css", StringComparison.Ordinal))
+            breaks.Add("links a phone sheet");
+        return breaks;
+    }
+
+    // What is wrong with the phone error layout's stylesheets: the foundation and then the phone shell, in cascade
+    // order and nothing else (not the legacy phone sheet, not the legacy desktop sheet, not the icon shims), then the
+    // Styles section after the last link.
+    private static List<string> PhoneCascadeBreaks(string layout)
+    {
+        var breaks = CascadeBreaks(layout, PhoneFoundationInOrder);
+        if (Regex.IsMatch(StripRazorAndHtmlComments(layout), @"~/css/mobile\.css"))
+            breaks.Add("links the legacy phone sheet");
+        return breaks;
+    }
+
+    private static List<string> CascadeBreaks(string layout, string[] expected)
+    {
         var clean = StripRazorAndHtmlComments(layout);
         var links = LocalStylesheetHref.Matches(clean).Select(m => (Name: m.Groups["name"].Value, m.Index)).ToList();
         var breaks = new List<string>();
 
         var names = links.Select(l => l.Name).ToList();
-        if (!names.SequenceEqual(FoundationInOrder))
-            breaks.Add($"links [{string.Join(", ", names)}] instead of the foundation [{string.Join(", ", FoundationInOrder)}]");
-        if (clean.Contains("mobile.css", StringComparison.Ordinal))
-            breaks.Add("links a phone sheet");
+        if (!names.SequenceEqual(expected))
+            breaks.Add($"links [{string.Join(", ", names)}] instead of [{string.Join(", ", expected)}]");
         if (clean.Contains("legacy-pages.css", StringComparison.Ordinal))
             breaks.Add("links the legacy sheet");
+        // A stylesheet linked any other way (a vendor shim, a sheet outside ~/css) is not part of the foundation.
+        if (Regex.Matches(clean, @"<link\b[^>]*\brel=""stylesheet""[^>]*>").Count != links.Count)
+            breaks.Add("links a stylesheet from outside the foundation");
 
         var styles = clean.IndexOf("RenderSectionAsync(\"Styles\"", StringComparison.Ordinal);
         if (styles < 0)
@@ -463,9 +494,116 @@ public class ErrorPagesGuardTests
     }
 
     [Fact]
+    public void PhoneErrorLayout_LinksFoundationInCascadeOrder()
+    {
+        PhoneCascadeBreaks(ReadRepoFile(PhoneErrorLayout)).Should().BeEmpty(
+            "the phone error layout links the foundation, then the phone shell, nothing legacy, then the page's Styles");
+    }
+
+    [Fact]
+    public void PhoneCascadeScanner_FlagsOrderLegacyShimsAndLateStylesAndAllowsThePhoneFoundation()
+    {
+        static string Link(string name) => $"<link rel=\"stylesheet\" href=\"~/css/{name}.css\" asp-append-version=\"true\" />\n";
+        const string styles = "@await RenderSectionAsync(\"Styles\", required: false)\n";
+        var foundation = string.Concat(FoundationInOrder.Select(Link));
+        var phone = foundation + Link("shell.mobile");
+
+        PhoneCascadeBreaks(phone + styles).Should().BeEmpty();
+        PhoneCascadeBreaks(foundation + styles).Should().NotBeEmpty("the phone shell must be linked");
+        PhoneCascadeBreaks(Link("shell.mobile") + foundation + styles).Should().NotBeEmpty("the phone shell follows the shell");
+        PhoneCascadeBreaks(phone + Link("mobile") + styles).Should().NotBeEmpty("no legacy phone sheet");
+        PhoneCascadeBreaks(phone + Link("legacy-pages") + styles).Should().NotBeEmpty("no legacy desktop sheet");
+        PhoneCascadeBreaks(phone + "<link href=\"~/lib/fontawesome-6.7.2/css/v4-shims.min.css\" rel=\"stylesheet\">\n" + styles)
+            .Should().NotBeEmpty("no icon shims");
+        PhoneCascadeBreaks(styles + phone).Should().NotBeEmpty("Styles renders after the last link");
+        PhoneCascadeBreaks("@* ~/css/mobile.css is never linked *@\n" + phone + styles).Should().BeEmpty("comments do not count");
+    }
+
+    [Fact]
+    public void PhoneErrorLayout_IsTheStaticBrandOnlyShell()
+    {
+        var layout = StripRazorAndHtmlComments(ReadRepoFile(PhoneErrorLayout));
+
+        layout.Should().MatchRegex("<body class=\"[^\"]*\\bmobile-layout\\b", "the phone shell rules key on the body class");
+        layout.Should().NotContain("shell-fixed-nav", "the phone bar scrolls with the page");
+        var skip = layout.IndexOf("skip-link", StringComparison.Ordinal);
+        var header = layout.IndexOf("<header", StringComparison.Ordinal);
+        skip.Should().BeGreaterThan(-1);
+        header.Should().BeGreaterThan(skip, "the skip link comes first");
+        layout.Should().MatchRegex("<nav\\b[^>]*aria-label=\"Main\"");
+        Regex.Matches(layout, "<a\\b[^>]*class=\"navbar-brand\"[^>]*href=\"/\"").Count.Should().Be(1);
+        layout.Should().NotContain("navbar-toggler").And.NotContain("offcanvas").And.NotContain("Logout");
+        layout.Should().Contain("<main id=\"main-content\" tabindex=\"-1\"");
+        layout.Should().Contain("<partial name=\"_Footer.Mobile\" />");
+        layout.IndexOf("/js/site.js", StringComparison.Ordinal).Should().BeLessThan(
+            layout.IndexOf("RenderSectionAsync(\"Scripts\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DesktopViewNeverLinksThePhoneSheet()
+    {
+        var view = StripRazorAndHtmlComments(ReadRepoFile(DesktopErrorView));
+
+        view.Should().NotContain("error.mobile.css", "a desktop browser is never sent the phone deltas");
+        view.Should().NotContain("shell.mobile.css");
+    }
+
+    [Fact]
+    public void PhoneView_LinksBothSheetsInStylesInOrderAndItsScriptInScripts()
+    {
+        var view = StripRazorAndHtmlComments(ReadRepoFile(PhoneErrorView));
+
+        var styles = Regex.Match(view, @"@section\s+Styles\s*\{(?<inner>[^}]*)\}");
+        styles.Success.Should().BeTrue("the twin links its sheets from the Styles section");
+        var links = LocalStylesheetHref.Matches(styles.Groups["inner"].Value).Select(m => m.Groups["name"].Value).ToList();
+        links.Should().Equal(["error", "error.mobile"], "the phone deltas follow the page sheet they adjust");
+        Regex.Matches(styles.Groups["inner"].Value, @"asp-append-version=""true""").Count.Should().Be(2);
+        Regex.Matches(view, @"\.css""").Count.Should().Be(2, "the twin links no other sheet anywhere");
+        Regex.Match(view, @"@section\s+Scripts\s*\{[^}]*src=""~/js/error-actions\.js""[^}]*asp-append-version=""true""[^}]*\}")
+            .Success.Should().BeTrue("the page script is loaded from the Scripts section");
+        view.Should().MatchRegex(@"Layout\s*=\s*""_Layout\.Error""", "the layout is chosen by name so the phone expander finds its twin");
+    }
+
+    // A media query in any form: an at-rule in a sheet or a style block (Razor escapes the at sign by doubling it),
+    // or a media attribute on a link or style element.
+    private static readonly Regex MediaQuery = new(@"@@?media\b|<(?:link|style)\b[^>]*\smedia\s*=", RegexOptions.IgnoreCase);
+
+    private static List<string> MediaQueryBreaks(string source, bool isView)
+    {
+        var clean = isView ? StripRazorAndHtmlComments(source) : StripCssComments(source);
+        return MediaQuery.Matches(clean).Select(m => m.Value).ToList();
+    }
+
+    [Fact]
+    public void PhoneTwinAndSheet_CarryNoMediaQuery()
+    {
+        // The phone layout is chosen by the device, not the window width, so a width query in the phone files would
+        // either never fire or quietly fork the phone look in two.
+        MediaQueryBreaks(ReadRepoFile(PhoneErrorView), isView: true).Should().BeEmpty($"{PhoneErrorView} carries no media query");
+        MediaQueryBreaks(ReadRepoFile(PhoneErrorLayout), isView: true).Should().BeEmpty($"{PhoneErrorLayout} carries no media query");
+        MediaQueryBreaks(ReadRepoFile(PhoneErrorSheet), isView: false).Should().BeEmpty($"{PhoneErrorSheet} carries no media query");
+    }
+
+    [Fact]
+    public void MediaQueryScanner_FlagsASeededRuleAndStyleBlockAndStaysQuietOnACleanFile()
+    {
+        MediaQueryBreaks("@layer pages {\n  @media (max-width: 400px) { .a { inline-size: 100%; } }\n}", isView: false)
+            .Should().NotBeEmpty("a width rule in a sheet");
+        MediaQueryBreaks("<style>\n  @@media (max-width: 400px) { .a { inline-size: 100%; } }\n</style>", isView: true)
+            .Should().NotBeEmpty("a width rule in a view's style block");
+        MediaQueryBreaks("<link rel=\"stylesheet\" href=\"~/css/a.css\" media=\"(max-width: 400px)\" />", isView: true)
+            .Should().NotBeEmpty("a media attribute on a link");
+
+        MediaQueryBreaks("/* no @media here */\n@layer pages {\n  .mobile-layout .a { inline-size: 100%; }\n}", isView: false)
+            .Should().BeEmpty();
+        MediaQueryBreaks("@* no @media here *@\n<link rel=\"stylesheet\" href=\"~/css/error.mobile.css\" asp-append-version=\"true\" />", isView: true)
+            .Should().BeEmpty();
+    }
+
+    [Fact]
     public void ErrorView_LinksItsSheetInStylesAndItsScriptInScripts()
     {
-        var view = StripRazorAndHtmlComments(ReadRepoFile(ErrorViews[0]));
+        var view = StripRazorAndHtmlComments(ReadRepoFile(DesktopErrorView));
 
         Regex.Match(view, @"@section\s+Styles\s*\{[^}]*href=""~/css/error\.css""[^}]*asp-append-version=""true""[^}]*\}")
             .Success.Should().BeTrue("the page sheet is linked from the Styles section");
