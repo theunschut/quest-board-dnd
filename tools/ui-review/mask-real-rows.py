@@ -17,8 +17,24 @@ from PIL import Image, ImageDraw
 BLOCK = (74, 74, 74)
 
 
+def check_record(rec):
+    """Refuse a record that disagrees with itself: the boxes must be exactly the rows that need masking, each non-empty."""
+    for key in ('rowsTotal', 'rowsFixture', 'rowsMasked'):
+        if not isinstance(rec.get(key), int):
+            sys.exit(f'record has no integer {key}')
+    n = len(rec['boxes'])
+    if rec['rowsMasked'] != rec['rowsTotal'] - rec['rowsFixture']:
+        sys.exit(f"record says {rec['rowsMasked']} rows are masked but {rec['rowsTotal']} total minus {rec['rowsFixture']} fixture rows is "
+                 f"{rec['rowsTotal'] - rec['rowsFixture']}")
+    if n != rec['rowsMasked']:
+        sys.exit(f"record lists {n} boxes but says {rec['rowsMasked']} rows need masking")
+    if any(b['w'] <= 0 or b['h'] <= 0 for b in rec['boxes']):
+        sys.exit('record holds an empty box')
+
+
 def mask(raw, record, out):
     rec = json.loads(Path(record).read_text())
+    check_record(rec)
     im = Image.open(raw).convert('RGB')
     k = im.width / rec['cssWidth']
     d = ImageDraw.Draw(im)
@@ -32,6 +48,7 @@ def mask(raw, record, out):
         x0, y0 = round(b['x'] * k), round(b['y'] * k)
         x1, y1 = min(chk.width, round((b['x'] + b['w']) * k)), min(chk.height, round((b['y'] + b['h']) * k))
         if x1 <= x0 or y1 <= y0:
+            bad += 1  # a box that falls outside the image cannot be verified, so it is not a pass
             continue
         colours = chk.crop((x0, y0, x1, y1)).getcolors(maxcolors=4)
         if colours is None or len(colours) != 1 or colours[0][1] != BLOCK:
