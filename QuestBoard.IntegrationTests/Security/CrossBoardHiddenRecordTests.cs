@@ -128,7 +128,7 @@ public class CrossBoardHiddenRecordTests(CrossBoardWebApplicationFactory factory
         followUpBody.Should().NotContain("board-switch-toast", because: "no switch notice may follow a refused record");
     }
 
-    // ---- Reproduction facts: the hidden record must look like a nonexistent id. Each one fails today. ----
+    // ---- Hidden records: each kind the viewer may not see must look exactly like a nonexistent id, and must stay so. ----
 
     [Fact]
     public async Task HiddenRecord_DraftShopItem_ForAPlayerOfTheTargetBoard_LooksLikeANonexistentId()
