@@ -5,16 +5,16 @@ milestone_name: Rolling Improvements
 current_phase: 103
 current_phase_name: Themed Error Pages
 status: executing
-stopped_at: Completed 103-11-PLAN.md
-last_updated: "2026-11-21T19:32:43.793Z"
+stopped_at: Completed 103-12-PLAN.md
+last_updated: "2026-12-03T11:58:14.055Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 100 Gate 2 answered (e5 heading fix made); ready for the v6.5.0 release hand-off
 progress:
-  total_phases: 32
+  total_phases: 33
   completed_phases: 27
-  total_plans: 335
-  completed_plans: 319
-  percent: 84
+  total_plans: 355
+  completed_plans: 320
+  percent: 82
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 ## Current Position
 
 Phase: 103 (Themed Error Pages) — EXECUTING
-Plan: 12 of 18
+Plan: 13 of 18
 Status: Ready to execute
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
 Last activity: 2026-11-19 — Phase 103 execution started
@@ -193,6 +193,9 @@ v8.0's decision log has been archived — see `.planning/PROJECT.md` Key Decisio
 - [Phase 100]: [100-05] O-13 dev-setting: EmailStats capture seam is a Development-only ResendBaseUrl setting
 - [Phase 100]: Gate 1 wording: One-Shot (6a yes), Dungeon Master (6b yes), Admin on Admin/Users (6c yes); operator approved all recommendations
 - [Phase 100]: Gate 1 copy changes applied: item 8 Remove sentence, 9 password hint, 19 Reset Password cancel relabelled only, 20 Refresh Email Stats; 16 left-aligned slots, 18 outline yes, header Name
+- [Phase 103]: [103-12] Gate 1: Direction A approved (64px seal with the status glyph in the card body, plain title, seal edge kept)
+- [Phase 103]: [103-12] Gate 1: button roles approved as drawn — Home the one wood primary (Log in on the anonymous 403), Go back/Log out/Log in neutral, Switch board informational; anonymous 403 keeps the contract order (Log in middle, Home rightmost); phone primary first
+- [Phase 103]: [103-12] Gate 1: phone layout approved (one full-width column, brand-only static bar, footer); no copy changes; all mocks at v1, answers in gate1/answers.json
 
 ### Roadmap Evolution
 
@@ -298,8 +301,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-11-21T19:32:43.489Z
-Stopped at: Completed 103-11-PLAN.md
+Last session: 2026-12-03T11:58:14.011Z
+Stopped at: Completed 103-12-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
