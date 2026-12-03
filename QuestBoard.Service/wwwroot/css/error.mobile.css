@@ -1,0 +1,19 @@
+/*
+ * The error page on the phone layout: only what the phone changes from error.css, which the phone view links first.
+ * The top gap is smaller because the phone bar scrolls away instead of staying fixed, and the actions become one
+ * full-width column with the primary first, each at least the touch-target height.
+ *
+ * This sheet carries no media query: the phone layout is chosen by the device's User-Agent, not by the width of the
+ * window, and only the phone view links this sheet.
+ */
+@layer pages {
+  .mobile-layout .error-page {
+    padding-block-start: var(--qb-space-lg);
+  }
+
+  /* One column, the primary first, every control the full width of the card and at least the touch target tall. */
+  .mobile-layout .error-actions .btn {
+    inline-size: 100%;
+    min-block-size: var(--qb-hit-min);
+  }
+}

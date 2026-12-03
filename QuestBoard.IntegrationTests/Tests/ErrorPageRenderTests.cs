@@ -395,6 +395,61 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
             "the right group keeps right when Go back is hidden");
     }
 
+    // ---- The phone twin: its own layout, its own sheet and one full-width column of actions ---------------------
+
+    // The same iPhone User-Agent the phone stylesheet facts send; the middleware picks the phone layout from it.
+    private const string PhoneUserAgent =
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+
+    internal static HttpRequestMessage PhoneNavigation(string url, string? referer = null)
+    {
+        var request = Navigation(url);
+        request.Headers.TryAddWithoutValidation("User-Agent", PhoneUserAgent);
+        if (referer != null)
+            request.Headers.TryAddWithoutValidation("Referer", referer);
+        return request;
+    }
+
+    private static bool LinksSheet(string body, string name) =>
+        Regex.IsMatch(body, "href=\"/css/" + Regex.Escape(name) + "(?:\\?v=[^\"]*)?\"");
+
+    [Fact]
+    public async Task PhoneNotFound_RendersTheTwinInThePhoneLayoutWithItsOwnSheet()
+    {
+        var client = await SignedInClientWithBoardsAsync("phonetwin", boards: 1);
+
+        var (status, body) = await SendAsync(client, PhoneNavigation($"/Quest/Details/{int.MaxValue}"));
+
+        status.Should().Be(HttpStatusCode.NotFound);
+        body.Should().MatchRegex("<body class=\"[^\"]*\\bmobile-layout\\b");
+        LinksSheet(body, "shell.mobile.css").Should().BeTrue("the phone layout links the phone shell");
+        LinksSheet(body, "error.css").Should().BeTrue("the twin links the page sheet");
+        LinksSheet(body, "error.mobile.css").Should().BeTrue("the twin links its phone deltas");
+        LinksSheet(body, "mobile.css").Should().BeFalse("the error page does not take the legacy phone sheet");
+        body.IndexOf("/css/error.mobile.css", StringComparison.Ordinal).Should().BeGreaterThan(
+            body.IndexOf("/css/error.css", StringComparison.Ordinal), "the phone deltas follow the page sheet");
+
+        var main = Regex.Match(body, "<main\\b[^>]*>(?<inner>.*?)</main>", RegexOptions.Singleline);
+        main.Success.Should().BeTrue();
+        main.Groups["inner"].Value.Should().NotMatchRegex("class=\"row\\b", "the card sits directly in the page, with no root row");
+
+        var row = ActionRow(body);
+        row.Should().StartWith("class=\"error-actions d-grid gap-2\"");
+        Buttons(row).First().Should().Be(("Home", "primary", false));
+    }
+
+    [Fact]
+    public async Task DesktopNotFound_LinksNeitherThePhoneShellNorThePhoneSheet()
+    {
+        var client = await SignedInClientWithBoardsAsync("desktopnophone", boards: 1);
+
+        var (_, body) = await SendAsync(client, DesktopNavigation($"/Quest/Details/{int.MaxValue}"));
+
+        body.Should().NotContain("shell.mobile.css");
+        body.Should().NotContain("error.mobile.css");
+        body.Should().NotContain("mobile-layout");
+    }
+
     // ---- Every variant and viewer on the desktop layout --------------------------------------------------------
 
     private const string Missing = "/Quest/Details/2147483647";
