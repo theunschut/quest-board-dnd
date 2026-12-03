@@ -28,7 +28,7 @@
                     </div>
                     <hr>
                     <div class="error-actions d-flex flex-wrap justify-content-between gap-2">
-                        <a class="btn btn-secondary" data-history-back href="@Model.BackHref" hidden="@(Model.BackHref is null)">
+                        <a class="btn btn-secondary" data-history-back href="@(Model.BackHref ?? "#")" hidden="@(Model.BackHref is null)">
                             <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Go back
                         </a>
                         <div class="d-flex flex-wrap gap-2 justify-content-end ms-auto">

@@ -46,7 +46,7 @@
                         <i class="fas fa-arrows-rotate me-2" aria-hidden="true"></i>Switch board
                     </a>
                 }
-                <a class="btn btn-secondary" data-history-back href="@Model.BackHref" hidden="@(Model.BackHref is null)">
+                <a class="btn btn-secondary" data-history-back href="@(Model.BackHref ?? "#")" hidden="@(Model.BackHref is null)">
                     <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Go back
                 </a>
                 @if (Model.IsAuthenticated)
