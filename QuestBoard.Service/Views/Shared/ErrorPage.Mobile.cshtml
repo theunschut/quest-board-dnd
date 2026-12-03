@@ -10,8 +10,9 @@
 }
 
 @* The phone says exactly what the desktop page says; only the order and layout of the actions differ. The actions
-   are one column whose order is both the reading and the focus order: the primary first, then Switch board when
-   offered, then Go back, then Log out or Log in. *@
+   are one column whose order is both the reading and the focus order: the primary first (Home, or Log in on the
+   signed-out permission page, where logging in is the fix), then Switch board when offered, then Go back, then Log
+   out or Log in. *@
 <div class="error-page error-page--@Model.Variant">
     <div class="card modern-card">
         <div class="card-header modern-card-header">
@@ -22,10 +23,21 @@
             <div class="error-page-body text-center">
                 <div class="error-seal"><i class="fas @Model.Glyph" aria-hidden="true"></i></div>
                 <p class="error-sentence">@Model.Sentence</p>
+                @if (Model.Reference is not null)
+                {
+                    <p class="error-reference"><span class="error-reference-label">Reference:</span> <span class="error-reference-id">@Model.Reference</span></p>
+                    <p class="form-text mb-0">Quote this reference if you ask for help.</p>
+                }
             </div>
             <hr>
             <div class="error-actions d-grid gap-2">
-                <a href="/" class="btn btn-primary">
+                @if (Model.LogInIsThePrimary)
+                {
+                    <a asp-controller="Account" asp-action="Login" asp-area="" asp-route-returnUrl="@Model.LoginReturnUrl" class="btn btn-primary">
+                        <i class="fas fa-sign-in-alt me-2" aria-hidden="true"></i>Log in
+                    </a>
+                }
+                <a href="/" class="btn @(Model.LogInIsThePrimary ? "btn-secondary" : "btn-primary")">
                     <i class="fas fa-home me-2" aria-hidden="true"></i>Home
                 </a>
                 @if (Model.ShowSwitchBoard)
@@ -46,7 +58,7 @@
                         </button>
                     </form>
                 }
-                else
+                else if (!Model.LogInIsThePrimary)
                 {
                     <a asp-controller="Account" asp-action="Login" asp-area="" asp-route-returnUrl="@Model.LoginReturnUrl" class="btn btn-secondary">
                         <i class="fas fa-sign-in-alt me-2" aria-hidden="true"></i>Log in
