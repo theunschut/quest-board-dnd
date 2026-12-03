@@ -2454,7 +2454,7 @@ Plans:
 **Goal:** A failed request (404, 403, 500 and other status codes) shows an error page styled in the existing theme instead of the bare default, with three actions: go back, go to the home page (`/`), and log out and return to the login page. Prompted by the operator: following a link to something on a board other than the active one currently ends on a plain 404 (see the phase 99 deferred cross-board link switch).
 **Requirements**: TBD
 **Depends on:** Phase 102; executes only after Phase 100 has finished in this checkout (103-01 checks it)
-**Plans:** 14/18 plans executed
+**Plans:** 15/18 plans executed
 
 Plans:
 
@@ -2518,7 +2518,7 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-19 
 
 **Wave 15** *(blocked on Wave 14 completion)*
 
-- [ ] 103-15-PLAN.md — AccessDenied folded into the shared page as its 403 variant (URL and cookie path unchanged, today's words, status per the operator, scripts keep today's status), the old view deleted, account guards rewritten to the same intent
+- [x] 103-15-PLAN.md — AccessDenied folded into the shared page as its 403 variant (URL and cookie path unchanged, today's words, status per the operator, scripts keep today's status), the old view deleted, account guards rewritten to the same intent
 
 **Wave 16** *(blocked on Wave 15 completion)*
 
