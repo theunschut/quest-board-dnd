@@ -95,6 +95,8 @@ public class ErrorPagesGuardTests
         "QuestBoard.Service/Views/Shared/ErrorPage.Mobile.cshtml",
         "QuestBoard.Service/Views/Shared/_Layout.Error.Mobile.cshtml",
         "QuestBoard.Service/wwwroot/css/error.mobile.css",
+        "QuestBoard.IntegrationTests/Tests/AccountPagesRenderTests.cs",
+        "QuestBoard.IntegrationTests/Tests/AccountConversionGuardTests.cs",
     ];
 
     // Written as regex data, each forbidden shape built from fragments, so this file never holds the shapes it

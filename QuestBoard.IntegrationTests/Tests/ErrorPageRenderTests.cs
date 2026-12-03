@@ -474,6 +474,8 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
         { "/Error/418", true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
         { "/Error/418", false, 0, "Go back:secondary|Log in:secondary|Home:primary" },
         { "/Error/418", true, 2, "Go back:secondary|Log out:secondary|Home:primary" },
+        { "/Account/AccessDenied", true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
+        { "/Account/AccessDenied", false, 0, "Go back:secondary|Log in:primary|Home:secondary" },
     };
 
     [Theory]
@@ -515,6 +517,8 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
         { "/Error/418", true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
         { "/Error/418", false, 0, "Home:primary|Go back:secondary|Log in:secondary" },
         { "/Error/418", true, 2, "Home:primary|Go back:secondary|Log out:secondary" },
+        { "/Account/AccessDenied", true, 1, "Home:primary|Go back:secondary|Log out:secondary" },
+        { "/Account/AccessDenied", false, 0, "Log in:primary|Home:secondary|Go back:secondary" },
     };
 
     [Theory]
@@ -597,6 +601,9 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
         { "/Error/418", true, 1, null },
         { "/Error/418", false, 0, null },
         { "/Account/Logout?x=1", false, 0, null },
+        { "/Account/AccessDenied", true, 1, null },
+        { "/Account/AccessDenied", false, 0, null },
+        { "/Account/AccessDenied?ReturnUrl=%2FShopManagement", false, 0, "http://localhost/Quests" },
     };
 
     [Theory]
