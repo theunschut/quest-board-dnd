@@ -2454,7 +2454,7 @@ Plans:
 **Goal:** A failed request (404, 403, 500 and other status codes) shows an error page styled in the existing theme instead of the bare default, with three actions: go back, go to the home page (`/`), and log out and return to the login page. Prompted by the operator: following a link to something on a board other than the active one currently ends on a plain 404 (see the phase 99 deferred cross-board link switch).
 **Requirements**: TBD
 **Depends on:** Phase 102; executes only after Phase 100 has finished in this checkout (103-01 checks it)
-**Plans:** 17/18 plans executed
+**Plans:** 18/18 plans executed
 
 Plans:
 
@@ -2530,7 +2530,7 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-19 
 
 **Wave 18** *(blocked on Wave 17 completion)*
 
-- [ ] 103-18-PLAN.md — Gate 2 local sheet with every pair, exception, text change and deviation, Gate 2 (operator, gap-closure loop), minor release hand-off (provisionally v6.6.0; the operator opens the PR; no PR, tag or push by any plan)
+- [x] 103-18-PLAN.md — Gate 2 local sheet with every pair, exception, text change and deviation, Gate 2 (operator, gap-closure loop), minor release hand-off (provisionally v6.6.0; the operator opens the PR; no PR, tag or push by any plan)
 
 ### Phase 104: Spectator event signup
 
