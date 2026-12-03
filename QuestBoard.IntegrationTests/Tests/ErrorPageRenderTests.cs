@@ -254,7 +254,7 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
     [InlineData("not a url")]
     [InlineData("http://localhost/Error/404")]
     [InlineData(null)]
-    public async Task GoBack_WithNoUsableReferer_IsHiddenAndHasNoHref(string? referer)
+    public async Task GoBack_WithNoUsableReferer_IsHiddenAndLinksOnlyToThePageItself(string? referer)
     {
         var client = await SignedInClientAsync("backhidden");
 
@@ -263,8 +263,38 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
         var anchor = AnchorTag(body, "data-history-back");
         anchor.Should().NotBeNull();
         anchor.Should().MatchRegex("\\shidden\\b");
-        anchor.Should().NotContain("href=");
+        anchor.Should().Contain("href=\"#\"", "a link without an href is skipped by Tab once the script reveals it");
         body.Should().NotContain("evil.example");
+    }
+
+    // Both layouts, because the desktop view and its phone twin each draw their own Go back. An anchor needs an
+    // href to be a Tab stop with a link role, so it always carries one: the same-site page the request came from,
+    // or "#" for the script to turn into a step back through history once it reveals the link.
+    [Theory]
+    [InlineData("desktop", null, "#", true)]
+    [InlineData("phone", null, "#", true)]
+    [InlineData("desktop", "http://localhost/Quest/Details/5?x=1", "/Quest/Details/5?x=1", false)]
+    [InlineData("phone", "http://localhost/Quest/Details/5?x=1", "/Quest/Details/5?x=1", false)]
+    public async Task GoBack_OnEitherLayout_AlwaysCarriesAnHref_AndStartsHiddenOnlyWithoutAReferer(
+        string layout, string? referer, string href, bool hidden)
+    {
+        var client = await SignedInClientAsync("backhref");
+        var url = $"/Quest/Details/{int.MaxValue}";
+        var request = layout == "phone" ? PhoneNavigation(url, referer) : DesktopNavigation(url, referer);
+
+        var (status, body) = await SendAsync(client, request);
+
+        status.Should().Be(HttpStatusCode.NotFound);
+        if (layout == "phone")
+            body.Should().MatchRegex("<body class=\"[^\"]*\\bmobile-layout\\b", "the phone twin must be the view under test");
+        else
+            body.Should().NotContain("mobile-layout", "the desktop view must be the view under test");
+        var anchors = Regex.Matches(ActionRow(body), "<a\\b[^>]*data-history-back[^>]*>");
+        anchors.Count.Should().Be(1, "each layout draws Go back once");
+        var anchor = anchors[0].Value;
+        anchor.Should().Contain($"href=\"{href}\"");
+        Regex.IsMatch(anchor, "\\shidden\\b").Should().Be(hidden,
+            hidden ? "with no same-site Referer only the script may reveal it" : "a page to return to shows the link straight away");
     }
 
     [Fact]
