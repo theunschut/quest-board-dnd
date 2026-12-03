@@ -43,7 +43,7 @@ NAMES_RX=$(cd "$HERE" && python3 -c 'import sys; sys.argv=[sys.argv[0], "--root"
 [ -n "$NAMES_RX" ] || { echo "refusing: empty sensitive-names list" >&2; exit 2; }
 
 if [ "$DRY" = 0 ]; then
-  python3 "$HERE/gate-hygiene.py" "$STAGE" || { echo "refusing to publish: gate-hygiene.py did not pass on $STAGE" >&2; exit 1; }
+  python3 "$HERE/gate-hygiene.py" "$STAGE" --ocr || { echo "refusing to publish: gate-hygiene.py did not pass on $STAGE" >&2; exit 1; }
 fi
 
 snap() { # head branch status-md5 of the checkout
@@ -57,6 +57,20 @@ if [ "$DRY" = 1 ]; then
   GITDIR="$TMPS/dry.git"; git init -q --bare "$GITDIR"; IDENT=(-c user.name=review -c user.email=review@invalid)
 else
   GITDIR=$(cd "$REPO" && git rev-parse --absolute-git-dir 2>/dev/null); GITDIR=$(git -C "$REPO" rev-parse --git-common-dir); case "$GITDIR" in /*) ;; *) GITDIR="$REPO/$GITDIR" ;; esac; IDENT=()
+fi
+
+# Refuse any branch that is not a review branch: an invalid name, main or master, a branch checked out in any worktree of
+# the repository, or an existing branch whose tip already carries repository content (the commit built below holds only the
+# review files, so it would delete everything else on that branch).
+git check-ref-format --branch "$BR" >/dev/null 2>&1 || { rm -rf "$TMPS"; echo "refusing: $BR is not a valid branch name" >&2; exit 2; }
+case "$BR" in main|master) rm -rf "$TMPS"; echo "refusing: $BR is not a review branch" >&2; exit 2 ;; esac
+if git -C "$REPO" worktree list --porcelain | grep -qx "branch refs/heads/$BR"; then
+  rm -rf "$TMPS"; echo "refusing: $BR is checked out in the repository" >&2; exit 2
+fi
+if [ "$DRY" = 0 ] && PREV=$(git --git-dir="$GITDIR" rev-parse --verify -q "refs/heads/$BR"); then
+  if [ -n "$(git --git-dir="$GITDIR" ls-tree -r --name-only "$PREV" | grep -Ev '^(README\.md|index\.html|img/)')" ]; then
+    rm -rf "$TMPS"; echo "refusing: $BR already carries repository content" >&2; exit 2
+  fi
 fi
 
 PARENT=()
@@ -78,19 +92,33 @@ printf '%s\n' "$LS" | awk '{ p=$0; sub(/^[^\t]*\t/, "", p); print p }' | grep -E
 for f in index.html README.md; do
   if git --git-dir="$GITDIR" cat-file -e "$COMMIT:$f" 2>/dev/null; then
     git --git-dir="$GITDIR" show "$COMMIT:$f" | grep -Eq 'localhost|127\.0\.0\.1|example\.invalid|Password|ConnectionStrings' && fail "$f holds a forbidden string"
-    git --git-dir="$GITDIR" show "$COMMIT:$f" | grep -Piq "$NAMES_RX" && fail "$f holds a sensitive name"
+    # grep exits 1 for no match and 2 when it cannot run the pattern; only 1 is a pass, so a broken check fails closed.
+    git --git-dir="$GITDIR" show "$COMMIT:$f" | grep -Piq "$NAMES_RX"; rc=${PIPESTATUS[1]}
+    [ "$rc" -eq 0 ] && fail "$f holds a sensitive name"
+    [ "$rc" -gt 1 ] && fail "$f: the sensitive-name check could not run"
   else fail "$f missing"; fi
 done
-snap; head_after=$H; branch_after=$B; status_after_md5=$S
-[ "$head_before" = "$head_after" ] || fail "checkout HEAD moved"
-[ "$branch_before" = "$branch_after" ] || fail "checkout branch changed"
-[ "$status_before_md5" = "$status_after_md5" ] || fail "checkout status changed"
+checkout_unchanged() {
+  snap; head_after=$H; branch_after=$B; status_after_md5=$S
+  [ "$head_before" = "$head_after" ] || fail "checkout HEAD moved"
+  [ "$branch_before" = "$branch_after" ] || fail "checkout branch changed"
+  [ "$status_before_md5" = "$status_after_md5" ] || fail "checkout status changed"
+}
+checkout_unchanged
 
-PUSHED=no; RESULT=none
+# Push by object id first and move the local ref only once the push has succeeded, so a failed push leaves no local
+# commit for the next run to stack on. A publish whose push did not happen exits non-zero.
+PUSHED=no; RESULT=none; RC=0
 if [ "$DRY" = 1 ]; then
   RESULT=none
 elif [ "$ASSERT" = pass ]; then
-  git --git-dir="$GITDIR" update-ref "refs/heads/$BR" "$COMMIT" && git --git-dir="$GITDIR" push origin "refs/heads/$BR:refs/heads/$BR" && PUSHED=yes && RESULT="$COMMIT"
+  if git --git-dir="$GITDIR" push origin "$COMMIT:refs/heads/$BR" && git --git-dir="$GITDIR" update-ref "refs/heads/$BR" "$COMMIT"; then
+    PUSHED=yes; RESULT="$COMMIT"
+  else
+    RC=1; fail "push or ref update failed"
+  fi
+  # the step that mutates refs is covered by the same checkout assertion
+  checkout_unchanged
 fi
 {
   echo "mode=$([ "$DRY" = 1 ] && echo dry-run || echo publish)"
@@ -103,4 +131,4 @@ fi
 } > "$LOG"
 rm -rf "$TMPS"
 cat "$LOG"
-[ "$ASSERT" = pass ]
+[ "$ASSERT" = pass ] && [ "$RC" = 0 ]
