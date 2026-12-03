@@ -86,6 +86,14 @@
     user-select: all;
   }
 
+  /*
+   * The hint under the reference sits on the card's own glass, where the muted tone drops under 4.5:1 over the lightest
+   * part of the board; as on the form pages, it takes the card colour and keeps its smaller size.
+   */
+  .error-page .form-text {
+    color: var(--qb-fg);
+  }
+
   /* Go back sits at the left, the other actions at the right; the right group stays right when Go back is hidden. */
   .error-actions form {
     margin: 0;
