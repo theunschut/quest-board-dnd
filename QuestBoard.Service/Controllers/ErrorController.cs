@@ -15,7 +15,7 @@ namespace QuestBoard.Service.Controllers;
 /// unhandled exception. It answers every verb (a re-executed POST or HEAD keeps its method),
 /// anonymously, with no antiforgery check, and never needs a board or the database.
 /// </summary>
-public class ErrorController(ILogger<ErrorController> logger) : Controller
+public class ErrorController : Controller
 {
     [Route("Error/{code:int?}")]
     [AllowAnonymous]
@@ -59,9 +59,10 @@ public class ErrorController(ILogger<ErrorController> logger) : Controller
             var memberships = await groupService.GetGroupsForUserAsync(userId, HttpContext.RequestAborted);
             return memberships.Count >= 2;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            logger.LogWarning(exception, "The board switch button was left out because the membership read failed.");
+            // Deliberately not logged: the error page writes no log line of its own, and a failed
+            // read only leaves the button out.
             return false;
         }
     }
