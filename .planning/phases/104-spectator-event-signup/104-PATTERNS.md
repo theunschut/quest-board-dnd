@@ -30,7 +30,7 @@ All analogs are git-tracked source. Most files are in-place edits, so the "analo
 | `Views/Events/_AvailabilityCounts.cshtml` | view (partial) | transform | itself | exact |
 | `Views/Events/Index.cshtml`, `Index.Mobile.cshtml` (legend) | view | transform | existing five-entry legends | exact |
 | Tests (CalendarFeedWriterTests tripwire, ClassifyCell, quest guards, Details render, migration) | test | - | sibling tests in the same files | exact |
-| `QuestBoard.Service/Views/Quest/Details.cshtml:217-219, 947-966` | view | - | source of the Spectator badge and list to copy | exact |
+| `QuestBoard.Service/Views/Quest/Details.cshtml:217-219, 947-966` | view | - | source of the Spectator badge's class list, icon and word, and of the list label | exact |
 
 ## Pattern Assignments
 
@@ -122,7 +122,7 @@ migrationBuilder.AddColumn<bool>(name: "AllowSpectators", table: "EventSeries", 
 Command, from `QuestBoard.Service/`: `dotnet ef migrations add AddEventSpectators --project ../QuestBoard.Repository`. The local tool is 9.0.6 against EF 10.0.9, so check that the Designer and snapshot stamp 10.0.9. `MigrationPreflightTests` is the gate.
 
 ### `_AvailabilityCell.cshtml` (partial)
-Add before `default:`. Copy the markup from `Quest/Details.cshtml:217-219`:
+Add before `default:`. Reuse the quest badge's class list, icon and word from `Quest/Details.cshtml:217-219` (that view spreads the badge over three lines; the partial writes it on one, so it is the same pattern, not the same string, and tests match it whitespace-tolerantly):
 ```cshtml
 case AvailabilityCellState.Spectator:
     <span class="badge bg-info"><i class="fas fa-eye me-1" aria-hidden="true"></i>Spectator</span>
@@ -140,7 +140,7 @@ Current detail span: `(@Model.ConfirmedYesCount confirmed) &middot; @Model.Maybe
     <i class="fas fa-eye me-2" aria-hidden="true"></i>Spectate
 </button>
 ```
-`event-details.js` is data-driven, so it needs no change.
+`event-details.js` is data-driven, so it needs no change. **Superseded by `104-UI-SPEC.md`:** the four-button group must not carry `flex-fill`, `d-flex` or `flex-wrap` (the vendor utilities are `!important`); it takes its own class and its phone layout is Gate 1 item 1. Use the snippet for the button's data attributes, icon and label only.
 **Your-answer badge** (145-156) and **roster badge chain** (243-254): neither chain has a default, so add the Spectator badge to both.
 **Roster**: split players and spectators. Keep one "Who's Coming" card and use `<strong>` markup with no heading, as in `Quest/Details.cshtml:947-966`. `EventDetailsLayoutTests` forbids `<h4` and fixes the set of h2 headings. No inline style, script or handler.
 
@@ -171,7 +171,7 @@ Set `AllowSpectators = series.AllowSpectators`. Add a `bool allowSpectators` par
 Every switch that consumes `VoteType` or `AvailabilityCellState` must name Spectator explicitly. Hazards: `EventService.ClassifyCell` (`_ => ConfirmedNo`), `_AvailabilityCell` (`default:` draws the empty dash), `CalendarFeedWriter.BuildSummary` (`_ => ""`).
 
 ### Spectator look (D-02)
-Source: `Views/Quest/Details.cshtml:217-219`. Use `badge bg-info`, `fas fa-eye me-1` with `aria-hidden="true"`, and the word "Spectator". Buttons use `btn btn-info` with `me-2`. Colour tokens only.
+Source: `Views/Quest/Details.cshtml:217-219`. Use `badge bg-info`, `fas fa-eye me-1` with `aria-hidden="true"`, and the word "Spectator". These are the class list, icon and word to reuse, not a byte-identical string (the quest view spreads them over three lines). Buttons use `btn btn-info` with `me-2`. Colour tokens only.
 
 ### Source comments
 No planning IDs (`D-xx`, phase numbers, document names) in code. Comments explain the reason in plain language.

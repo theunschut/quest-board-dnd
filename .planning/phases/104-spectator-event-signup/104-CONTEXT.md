@@ -67,6 +67,11 @@ reminders.
   zone handling, `SEQUENCE` and stamps as any other answer. `CalendarFeedWriter.cs` is guarded by
   tests and high-risk, so the change is limited to the suffix mapping in `BuildSummary`, and the
   existing pins must keep passing unchanged.
+  **Accepted exception (operator, plan review 2026-12-03, recorded in the ROADMAP planning record):**
+  the self-declared `VoteType` tripwire in `CalendarFeedWriterTests` is extended, never loosened:
+  the quest-sourced "never appends an answer suffix" theory gains a `VoteType.Spectator` row, its
+  member-count assertion goes from 3 to 4, and its comment is reworded to match. No other existing
+  pin in that file changes.
 
 ### Claude's Discretion
 - **Storage of the spectator answer:** either append a new member to `VoteType` (stored as an int;

@@ -38,22 +38,34 @@ created: "2026-12-03"
 
 ## Per-Task Verification Map
 
-Filled per decision; plan task IDs are bound in the PLAN files' `<verify>` blocks.
+Plan and task IDs follow the plan set re-planned to the UI phase standard (20 plans, one per wave). The figures the
+acceptance criteria compare against are re-taken at execution start by 104-01 (`~/qb-ui-review/phase-104/baseline-counts.json`).
 
-| Decision | Behavior | Test Type | Automated Command | File Exists | Status |
-|----------|----------|-----------|-------------------|-------------|--------|
-| D-01 | Quest endpoints (`ChangeVote`, `UpdateSignup`, signup POST) refuse Spectator; domain/repository backstops | integration + unit | `dotnet test QuestBoard.IntegrationTests --filter "FullyQualifiedName~QuestSpectatorVoteGuard"` | ❌ W0 | ⬜ pending |
-| D-01 | Every `VoteType` member classified quest-valid or not (tripwire) | unit | `dotnet test QuestBoard.UnitTests --filter "FullyQualifiedName~VoteTypeExtensionsTests"` | ❌ W0 | ⬜ pending |
-| D-01 | Waitlist ordering unchanged | unit | `dotnet test QuestBoard.UnitTests --filter "FullyQualifiedName~WaitlistOrdering"` | ✅ | ⬜ pending |
-| D-03 | Create/Edit checkbox persists; migration backfills false; snapshot in sync; toggle does not bump `FeedRevision` | integration + unit | `--filter "FullyQualifiedName~EventFormMarkupTests"`, `~MigrationPreflightTests`, `~FeedRevisionStamperTests` | ✅ extend | ⬜ pending |
-| D-04 | `SetAvailability` refuses Spectator on non-allowing event; repository backstop | integration + unit | `--filter "FullyQualifiedName~EventsControllerIntegrationTests"`, `~EventSignupRepositoryTests` | ✅ extend | ⬜ pending |
-| D-05 | Retained spectators listed after the option is switched off; no Spectate button | integration | `--filter "FullyQualifiedName~EventDetailsAvailabilityRenderTests"` | ✅ extend | ⬜ pending |
-| D-06 | Button order Yes · Spectate · Maybe · No; Spectator status badge | integration | same | ✅ extend | ⬜ pending |
-| D-07 | `SpectatorCount` separate; "· N Spectating" only when allowed, incl. 0 | unit + integration | `~EventsOverviewAggregationTests`, `~EventsOverviewControllerIntegrationTests` | ✅ extend | ⬜ pending |
-| D-08 | `ClassifyCell` Spectator state + tripwire; cell partial on Index, Index.Mobile, Agenda, Agenda.Mobile; legend | unit + integration | `~CrossBoardAgendaTests`, `~AgendaMobileRenderTests`, `~EventsOverviewControllerIntegrationTests` | ✅ extend | ⬜ pending |
-| D-09 | Auto-created rows stay unconfirmed Yes | unit | `~GroupRepositoryTests`, `~EventSignupRepositoryTests` | ✅ | ⬜ pending |
-| D-10 | Feed SUMMARY " (spectating)"; quest entry no suffix | unit + integration | `~CalendarFeedWriterTests`, `~CalendarSubscriptionFeedTests` | ✅ extend | ⬜ pending |
-| D-11 | Only SUMMARY differs; answering moves only reader's stamp, never SEQUENCE | integration | `~CalendarFeedEventRevisionTests` | ✅ extend | ⬜ pending |
+| Decision | Behavior | Plan / Task | Test Type | Automated Command | File Exists | Status |
+|----------|----------|-------------|-----------|-------------------|-------------|--------|
+| D-01 | Every `VoteType` member classified quest-valid or not (tripwire); vote-change, date-vote and signup-creation backstops | 104-05 T1, T2 | unit | `dotnet test QuestBoard.UnitTests --filter "FullyQualifiedName~VoteTypeExtensionsTests\|FullyQualifiedName~PlayerSignupServiceTests\|FullyQualifiedName~PlayerSignupRepositoryTests\|FullyQualifiedName~QuestServiceTests"` | ❌ W0 | ⬜ pending |
+| D-01 | Quest endpoints (`ChangeVote`, `UpdateSignup`, signup POST) store Yes/Maybe and refuse Spectator | 104-05 T1, T2; 104-06 T2 | integration | `dotnet test QuestBoard.IntegrationTests --filter "FullyQualifiedName~QuestSpectatorVoteGuard"` | ❌ W0 | ⬜ pending |
+| D-01 | Waitlist ordering, seats and reminders unchanged; quest paths untouched since the baseline | 104-05 T1; 104-18 T2 | unit + git | `--filter "FullyQualifiedName~WaitlistOrdering\|FullyQualifiedName~BoardMoveWaitlistParityTests\|FullyQualifiedName~SessionReminderJobTests"`; `git diff --quiet` from BASELINE_SHA | ✅ | ⬜ pending |
+| D-03 | Option stored on Create; migration backfills false; snapshot in sync | 104-04 T1, T2 | integration + unit | `--filter "FullyQualifiedName~EventsControllerIntegrationTests"`, `~MigrationPreflightTests` | ✅ extend | ⬜ pending |
+| D-03 | Edit copies the option; option-only Edit leaves `FeedRevision` | 104-06 T1 | integration | `--filter "FullyQualifiedName~EventSpectatorAnswerTests"` | ❌ new | ⬜ pending |
+| D-03 | Series create, top-up and this-and-future carry the option; stamper ignores it | 104-10 T1, T2 | integration + unit | `--filter "FullyQualifiedName~EventSeriesSpectatorTests\|FullyQualifiedName~EventSeries\|FullyQualifiedName~FeedRevisionStamperTests"` | ❌ new | ⬜ pending |
+| D-03 | Create/Edit checkbox labelled, off by default, reflects the stored value, both User-Agents | 104-17 T1, T2 | integration | `--filter "FullyQualifiedName~EventFormMarkupTests"` | ✅ extend | ⬜ pending |
+| D-04 | `SetAvailability` stores `3` (the value `event-details.js` posts) and the name on an allowing event; refuses both elsewhere | 104-06 T1 | integration | `--filter "FullyQualifiedName~EventSpectatorAnswerTests"` | ❌ new | ⬜ pending |
+| D-04 | Repository backstop refuses Spectator on a non-allowing event | 104-07 T1 | unit | `--filter "FullyQualifiedName~EventSignupRepositoryTests"` | ✅ extend | ⬜ pending |
+| D-05 | Retained spectator keeps the answer and can only switch away (server) | 104-06 T1; 104-07 T1 | integration + unit | `~EventSpectatorAnswerTests`, `~EventSignupRepositoryTests` | ❌ new | ⬜ pending |
+| D-05 | Board move keeps the option and spectator answers | 104-07 T2 | unit | `~BoardMoveEventRepositoryTests` | ✅ extend | ⬜ pending |
+| D-05 | Retained spectators listed after the option is switched off; no Spectate button; retained line | 104-14 T2 | integration | `~EventDetailsAvailabilityRenderTests` | ✅ extend | ⬜ pending |
+| D-06 | Button order Yes · Spectate · Maybe · No in its own group; Spectator status badge (whitespace-tolerant) | 104-14 T1 | integration | `~EventDetailsAvailabilityRenderTests` | ✅ extend | ⬜ pending |
+| D-06 | Four-button group carries no vendor flex utility | 104-18 T2 | integration (guard) | `~EventSpectatorGuardTests` | ❌ new | ⬜ pending |
+| D-07 | `SpectatorCount` separate from Yes/confirmed/Maybe; mapping of `AllowSpectators` | 104-08 T2 | unit | `~EventsOverviewAggregationTests`, `~EventsOverviewViewModelMappingTests` | ✅ extend | ⬜ pending |
+| D-07 | "· N Spectating" only when allowed, incl. 0; absent elsewhere | 104-16 T1, T2 | integration | `~EventsOverviewControllerIntegrationTests` | ✅ extend | ⬜ pending |
+| D-08 | `ClassifyCell` Spectator state + tripwire; agenda MyCell | 104-08 T1 | unit | `~EventsOverviewAggregationTests`, `~CrossBoardAgendaTests` | ✅ extend | ⬜ pending |
+| D-08 | Cell partial on Index, Index.Mobile, Agenda, Agenda.Mobile; legend per Gate 1 item 8 | 104-15 T1, T2 | integration | `~EventsOverviewControllerIntegrationTests`, `~AgendaMobileRenderTests` | ✅ extend | ⬜ pending |
+| D-09 | Automatic campaign rows stay unconfirmed Yes with spectators allowed | 104-07 T2 | integration | `~EventsControllerIntegrationTests` | ✅ extend | ⬜ pending |
+| D-10 | Feed SUMMARY " (spectating)"; quest entry never suffixed | 104-09 T1, T2; 104-06 T1 (tripwire) | unit + integration | `~CalendarFeedWriterTests`, `~CalendarSubscriptionFeedTests` | ✅ extend | ⬜ pending |
+| D-11 | Only SUMMARY differs; answering moves only the reader's stamp, never SEQUENCE; writer diff only in `BuildSummary` | 104-09 T2; 104-18 T2 | integration + git | `~CalendarFeedEventRevisionTests`; `git diff` from BASELINE_SHA | ✅ extend | ⬜ pending |
+| all | No planning references, no inline code, tokens-only sheets; no test deleted | 104-18 T1, T2 | integration (guard) + inventory | `~EventSpectatorGuardTests`; `tests-before.txt` vs `tests-after.txt` | ❌ new | ⬜ pending |
+| UI | AFTER of every BEFORE row: contrast at the lightest board pixel, overflow at 320 and 390, 44px phone targets, focus ring, reduced motion, console and CSP; live click-through | 104-14 T3, 104-15 T3, 104-16 T3, 104-17 T3; 104-19 T1, T2 | sweep | `tools/ui-review/sweep.mjs` + `readability-compare.py --zero-contrast phase` | scratch | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -61,9 +73,14 @@ Filled per decision; plan task IDs are bound in the PLAN files' `<verify>` block
 
 ## Wave 0 Requirements
 
-- [ ] New `QuestSpectatorVoteGuard*` integration tests for the three quest endpoints
-- [ ] New `VoteTypeExtensionsTests` tripwire (every enum member classified)
-- [ ] Extend `ClassifyCell` coverage to all `VoteType` values
+Every plan is serial (one plan per wave); the test scaffolds below are created test-first inside the plan that needs them.
+
+- [ ] New `QuestSpectatorVoteGuardTests` for the three quest endpoints (104-05 T1, extended by 104-06 T2)
+- [ ] New `VoteTypeExtensionsTests` tripwire, every enum member classified (104-05 T1, extended by 104-06 T1)
+- [ ] New `EventSpectatorAnswerTests` posting the numeric `3` the page sends (104-06 T1)
+- [ ] `ClassifyCell` coverage of every `VoteType` value (104-08 T1)
+- [ ] New `EventSeriesSpectatorTests` (104-10 T1)
+- [ ] New `EventSpectatorGuardTests` (104-18 T1)
 
 Existing infrastructure (`WebApplicationFactoryBase`, `AuthenticationHelper`, `TestDataHelper`) covers fixtures; no framework install needed.
 
@@ -73,7 +90,9 @@ Existing infrastructure (`WebApplicationFactoryBase`, `AuthenticationHelper`, `T
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| Phone layout of Event Details buttons and Board Availability Spectator cell | D-06, D-08 | `.Mobile.cshtml` views are user-agent selected; devtools emulation never serves them | Open Event Details and Board Availability with a real mobile user agent; check Spectate stacks full-width and the cell shows eye icon + "Spectator" |
+| Gate 1 approval of the drawings and the fourteen items (including the phone answer layout, which amends D-06 only on an explicit yes) | D-02, D-06, D-07, D-08 | operator decision | 104-13 T3 |
+| Gate 2 approval of every before and after pair and residual | all | operator decision | 104-20 T3 |
+| Real phone with touch over Event Details, Board Availability, My Agenda and the forms; a screen reader on the answer row and the spectators list | D-06, D-08 | the phone layout is chosen by User-Agent and the sweep emulates it; real hardware and assistive technology need a person | Phase UAT after deploy (`/gsd-verify-work 104`), listed in 104-20's SUMMARY |
 
 ---
 

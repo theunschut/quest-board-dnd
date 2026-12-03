@@ -81,7 +81,7 @@ No requirement IDs are mapped to this phase (ROADMAP: `Requirements: TBD`). The 
 | ID | Description | Research Support |
 |----|-------------|------------------|
 | D-01 | Events only; quests never hold a spectator value | Storage recommendation (VoteType append) plus the three quest write endpoints that need a guard (Pitfall 1) |
-| D-02 | Reuse quest spectator look | Quest markup verified at `Quest/Details.cshtml:217-219`; reuse in the cell partial, Details badge and roster |
+| D-02 | Reuse quest spectator look | Quest markup verified at `Quest/Details.cshtml:217-219`; reuse its class list, icon and word (not a byte copy: the quest view spreads it over three lines) in the cell partial, Details badge and roster |
 | D-03 | Per-event "Allow spectators", off by default, migration | New `Events.AllowSpectators` column flow (Architecture Pattern 3) |
 | D-04 | Server refuses Spectator on a non-allowing event | Controller check beside `Enum.IsDefined` plus repository backstop (Pattern 4) |
 | D-05 | Switching off keeps answers | No code path rewrites answers; roster shows spectators whenever any exist (Pattern 6) |
@@ -461,13 +461,15 @@ Generate with (from `QuestBoard.Service/`): `dotnet ef migrations add AddEventSp
 ```
 Place it between the Yes button (`Details.cshtml:189-191`) and the Maybe button (`:192-194`).
 
+**Superseded by `104-UI-SPEC.md` (approved after this research):** the four-button group must not carry `flex-fill`, `d-flex` or `flex-wrap` (the vendor utilities are `!important` and beat any page rule); it takes its own class, and its phone layout is Gate 1 item 1. The snippet above shows the button's data attributes, icon and label only.
+
 ### Cell partial
 ```cshtml
 case AvailabilityCellState.Spectator:
     <span class="badge bg-info"><i class="fas fa-eye me-1" aria-hidden="true"></i>Spectator</span>
     break;
 ```
-(Identical markup to `Quest/Details.cshtml:217-219`.) Insert before `default:`.
+(The same class list, icon and word as the quest badge at `Quest/Details.cshtml:217-219`: `badge bg-info`, `fas fa-eye me-1` with `aria-hidden="true"`, the text "Spectator". It is not the same string: the quest view spreads the badge over three lines and the event partial writes it on one, so tests match it with a whitespace-tolerant pattern, never as an exact multi-line string.) Insert before `default:`.
 
 ### Quest guard predicate
 ```csharp
@@ -497,15 +499,17 @@ Nothing external is time-sensitive here. One in-repo note: the existing code del
 
 All three were settled during planning; each resolution names the plan that implements it.
 
+**Plan numbers** below follow the plan set re-planned to the UI phase standard: the column 104-04, the quest backstops 104-05, the stored answer and the controller refusal 104-06, the repository backstop 104-07, the overview data 104-08, the series 104-10, the Spectate button 104-14, the cell and legend 104-15, the count figure 104-16, the checkbox 104-17. Resolution 2 (legend always shown) is reopened by the UI-SPEC as Gate 1 item 8, recommended conditional.
+
 1. **Should the series template carry the option? (Claude's Discretion, recommended: yes)**
-   - **RESOLVED: yes.** The `EventSeries.AllowSpectators` column is added in the same migration as the event column (104-01), and the series template carries the option through creation, materialisation and "this and future events" edits, with the `bool allowSpectators` parameter (104-08).
+   - **RESOLVED: yes.** The `EventSeries.AllowSpectators` column is added in the same migration as the event column (104-04), and the series template carries the option through creation, materialisation and "this and future events" edits, with the `bool allowSpectators` parameter (104-10).
    - What we know: occurrences are materialised only from `EventSeries` (`BuildOccurrenceFromTemplate`); ThisAndFuture sweeps title, description, start time; the sweep eligibility compares against the old template.
    - What's unclear: whether the user expects recurring spectator-friendly games. The 1v1 Warhammer motivating case sounds one-off.
    - Recommendation: carry it (one extra column in the same migration). Cost: a `bool allowSpectators` parameter added before `CancellationToken` on `ApplyTemplateToFutureAsync`, `SetTemplateAsync`, `ApplyTemplateToOccurrencesAsync`, which forces about nine mechanical test call-site edits (`EventSeriesMaterializationTests.cs:443,469,494`, `EventSeriesRepositoryTests.cs:343`, `FeedRevisionStamperTests.cs:756`, `EventSeriesServiceTests.cs:178,192,198,201`) because the existing calls pass the token positionally. Leaner fallback: skip the series column and have `CreateSeriesAsync` ignore the flag, then the Create form must say so; not recommended because it is a silent drop.
 2. **Legend entry conditional or always?** Recommended: always (the legend is a static vocabulary reference for every cell state). A conditional version needs `Rows.Any(r => r.AllowSpectators || r.Cells.Contains(Spectator))` on both views.
-   - **RESOLVED: always shown**, on the desktop legend card and the phone legend toggle, labelled "Watching only — not counted as available" (104-05).
+   - **RESOLVED: always shown**, on the desktop legend card and the phone legend toggle, labelled "Watching only — not counted as available" (planned in 104-15). **Reopened:** UI-SPEC Gate 1 item 8 reopens "always shown" and recommends showing the entry only when a displayed row allows spectators or holds a Spectator cell; 104-15 builds whichever the operator answers at Gate 1.
 3. **Does the user want the Spectate action to appear for a campaign-board viewer with no signup row?** The existing buttons already create a row on first click for any member; the same holds for Spectate. No change needed unless the user says otherwise.
-   - **RESOLVED: no change.** Spectate behaves like the other answers: on an event that allows spectators, the first click creates the member's row (104-03 stores it, 104-07 renders the button). On an event that does not allow spectators every Spectator post is refused, including from a member who still holds a spectator answer, and an existing answer is never rewritten automatically (controller refusal in 104-03, repository backstop in 104-04). This also settles assumption A4.
+   - **RESOLVED: no change.** Spectate behaves like the other answers: on an event that allows spectators, the first click creates the member's row (104-06 stores it, 104-14 renders the button). On an event that does not allow spectators every Spectator post is refused, including from a member who still holds a spectator answer, and an existing answer is never rewritten automatically (controller refusal in 104-06, repository backstop in 104-07). This also settles assumption A4.
 
 ## Environment Availability
 
