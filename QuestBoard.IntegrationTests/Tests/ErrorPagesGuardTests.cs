@@ -613,6 +613,62 @@ public class ErrorPagesGuardTests
             .Success.Should().BeTrue("the page script is loaded from the Scripts section");
     }
 
+    // ---- The hidden-record reproduction facts ---------------------------------------------------------------------
+
+    // The facts that prove a hidden record looks exactly like a nonexistent id were written before the fix and must
+    // all run now, the board-page fact included: a skipped one would let the leak come back unnoticed. The route
+    // registry those facts walk is pinned at eighteen entries by CrossBoardLinkRegistryTests.RegisteredRoutes_HasExactly18Entries
+    // in the unit suite, so it is not counted again here.
+    private const string ReproductionFactFile = "QuestBoard.IntegrationTests/Security/CrossBoardHiddenRecordTests.cs";
+
+    // Every way an xunit fact can be kept from running: a skip argument (plain or conditional), a skip from inside
+    // the body, a skippable attribute from the add-on package, or an explicit-only fact the default run leaves out.
+    private static readonly Regex[] SkipPatterns =
+    [
+        new(@"\bSkip(?:Unless|When|Type)?\s*=(?!=)"),
+        new(@"\bAssert\.Skip(?:Unless|When)?\s*\("),
+        new(@"\bSkippable(?:Fact|Theory)\b"),
+        new(@"\bExplicit\s*=\s*true\b"),
+    ];
+
+    private static List<string> SkippedFacts(string source)
+    {
+        var clean = Regex.Replace(Regex.Replace(source, @"/\*[\s\S]*?\*/", " "), @"(?m)^\s*//.*$", " ");
+        return SkipPatterns.SelectMany(p => p.Matches(clean).Select(m => m.Value)).ToList();
+    }
+
+    [Fact]
+    public void NoReproductionFactIsLeftSkipped()
+    {
+        var source = ReadRepoFile(ReproductionFactFile);
+
+        Regex.Matches(source, @"\[Fact\b").Count.Should().BeGreaterThan(0,
+            $"{ReproductionFactFile} still holds the hidden-record facts this guard keeps running");
+        SkippedFacts(source).Should().BeEmpty(
+            $"{ReproductionFactFile} holds no skipped fact: each one guards a hidden record against looking different from a nonexistent id");
+    }
+
+    [Fact]
+    public void SkipScanner_FlagsEverySeededSkipAndAllowsPlainFactsAndComments()
+    {
+        string[] seeded =
+        [
+            "[Fact(Skip = \"waiting for the fix\")]\npublic async Task A() { }",
+            "[Theory(Skip=\"waiting\")]\n[InlineData(1)]\npublic void B(int x) { }",
+            "[Fact(Skip = \"off\", SkipUnless = nameof(Ready))]\npublic void C() { }",
+            "[Fact]\npublic void D() { Assert.Skip(\"not yet\"); }",
+            "[Fact]\npublic void E() { Assert.SkipWhen(true, \"not yet\"); }",
+            "[SkippableFact]\npublic void F() { }",
+            "[Fact(Explicit = true)]\npublic void G() { }",
+        ];
+        foreach (var sample in seeded)
+            SkippedFacts(sample).Should().NotBeEmpty($"the scanner must flag: {sample}");
+
+        const string clean = "// a skipped fact would carry Skip = \"reason\"\n/* or call Assert.Skip(\"x\") */\n" +
+                             "[Fact]\npublic async Task A() { var skip = 1; (skip == 1).Should().BeTrue(); }";
+        SkippedFacts(clean).Should().BeEmpty();
+    }
+
     private static int BlockEnd(string text, int openBrace)
     {
         var depth = 0;
