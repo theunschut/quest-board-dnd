@@ -1,0 +1,16 @@
+{
+  "title": "Phase 104 Gate 2: quest card",
+  "intro": "<p>Every before and after pair, desktop and phone, with its evidence from the final sweep.</p>",
+  "ownChanges": ["The quest card shows the sign-up button on the card itself."],
+  "sections": [
+    { "id": "quests", "title": "Quest pages", "rows": ["quest-index", "quest-details"] }
+  ],
+  "contextBefore": {},
+  "realRows": [],
+  "decisions": [
+    { "id": "pairs", "title": "Approve every before and after pair as shown", "short": "Approve every pair",
+      "opts": [["approved", "approved"], ["reject", "reject"]], "rec": "approved" },
+    { "id": "t1", "title": "The button label changes from `Join` to `Sign up`", "short": "Button label",
+      "opts": [["accept", "accept"], ["reject", "reject"]], "rec": "accept" }
+  ]
+}

@@ -1,0 +1,7 @@
+# Copy to local/sensitive-names.txt (git-ignored) and replace these placeholders with the real terms.
+# One case-insensitive regex term per line: real member, account and character names, the footer credit name, and any
+# local account-name pattern. Blank lines and lines starting with # are ignored.
+# Without this file the hygiene check, the gate builders and publish-review.sh refuse to run.
+Example Person
+Placeholder Surname
+example-account-[0-9]+

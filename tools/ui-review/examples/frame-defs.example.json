@@ -1,0 +1,8 @@
+[
+  { "name": "m1-a-1440", "page": "m1/a.html", "ua": "desktop", "width": 1440, "mock": "m1", "title": "Quest card: Direction A",
+    "before": { "key": "quest-index", "png": "png/before/desktop/quest-index.png", "width": 1440 } },
+  { "name": "m1-a-phone", "page": "m1/a.phone.html", "ua": "mobile", "width": 390, "mock": "m1", "title": "Quest card: Direction A",
+    "before": { "key": "quest-index", "png": "png/before/mobile/quest-index.png", "width": 412 } },
+  { "name": "m1-a-focus", "page": "m1/a.html", "ua": "desktop", "width": 1440, "mock": "m1", "focusNth": 1, "clip": "main .modern-card",
+    "title": "Quest card: Direction A, first control focused" }
+]

@@ -1,0 +1,14 @@
+{
+  "title": "Phase 104 Gate 1: quest card, drawings",
+  "lead": "<p class=\"lead\">Each drawing sits beside today's page. Answer the items below; nothing visual is built before you do.</p>",
+  "frames": "mockups/v1/frames.json",
+  "sections": [
+    { "id": "m1", "heading": "The quest card", "intro": "<p>Desktop and phone.</p>", "asks": ["1", "2"], "mocks": ["m1"] }
+  ],
+  "items": [
+    { "n": "1", "title": "Direction", "question": "Direction A or B?", "options": "A, or B", "recommendation": "A",
+      "default": "no default: answer by name", "kind": "nodefault", "builtBy": "the slice plan", "choices": [["A", "Direction A"], ["B", "Direction B"]] },
+    { "n": "2", "title": "Button label", "question": "Label the button Sign up?", "options": "ok, or no", "recommendation": "ok",
+      "default": "as written", "kind": "default", "builtBy": "the slice plan", "choices": [["ok", "ok"], ["no", "no"]] }
+  ]
+}

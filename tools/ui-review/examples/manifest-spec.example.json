@@ -1,0 +1,15 @@
+{
+  "widthSets": {
+    "W": { "desktop": [1440, 320], "mobile": ["pixel7"] },
+    "NF": { "desktop": [1440, 1024, 320], "mobile": ["pixel7"] }
+  },
+  "defaults": { "widths": "W", "scope": "phase" },
+  "constants": { "MISSING_ID": 2147483647 },
+  "rows": [
+    { "id": "quest-index", "path": "/quests", "role": "p104player", "board": "one-shot", "note": "the quest board as a member sees it" },
+    { "id": "quest-details", "path": "/Quest/Details/{record:open-quest}", "role": "p104player", "board": "one-shot", "widths": "NF",
+      "asserts": ["document.querySelectorAll('h1').length === 1"], "note": "an open quest" },
+    { "id": "nf-missing", "kind": "error", "path": "/Quest/Details/{const:MISSING_ID}", "role": "p104player", "board": "one-shot",
+      "note": "a quest id that does not exist" }
+  ]
+}

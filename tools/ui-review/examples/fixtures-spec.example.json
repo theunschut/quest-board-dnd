@@ -1,0 +1,18 @@
+{
+  "roles": ["p104player", "p104dm"],
+  "records": [
+    { "key": "draft-item", "kind": "shop item", "by": "p104dm", "boardKey": "one-shot", "want": "Draft",
+      "spec": { "name": "P104 Ember Lantern", "type": "MagicItem", "rarity": "Rare", "price": 300, "quantity": 1,
+                "description": "A brass lantern whose flame burns the colour of embers." } },
+    { "key": "open-quest", "kind": "quest", "by": "p104dm", "boardKey": "one-shot", "want": "open",
+      "spec": { "title": "P104 Lantern Road", "description": "A lantern keeps burning in an empty tower.", "oneShot": true,
+                "dates": [{ "days": 9 }, { "days": 11, "hour": 18 }], "cr": 3, "players": 4 } }
+  ],
+  "checks": [
+    { "role": "p104player", "boardKey": "one-shot", "path": "/Shop", "lacks": [{ "record": "draft-item" }],
+      "label": "a Draft item stays out of a member's shop list" }
+  ],
+  "integrationOnly": [
+    { "state": "One-Shot quest finalized on a past date", "reason": "no form reaches a past finalized date; covered by integration tests only" }
+  ]
+}

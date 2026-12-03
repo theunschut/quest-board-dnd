@@ -1,0 +1,4 @@
+# Machine-local data: the real sensitive-names deny-list and anything else operator-specific.
+local/
+node_modules/
+__pycache__/
