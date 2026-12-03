@@ -5,15 +5,15 @@ milestone_name: Rolling Improvements
 current_phase: 103
 current_phase_name: Themed Error Pages
 status: executing
-stopped_at: Completed 103-16-PLAN.md
-last_updated: "2026-12-03T13:06:18.400Z"
+stopped_at: Completed 103-17-PLAN.md
+last_updated: "2026-12-03T13:40:24.316Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 100 Gate 2 answered (e5 heading fix made); ready for the v6.5.0 release hand-off
 progress:
   total_phases: 33
   completed_phases: 27
   total_plans: 355
-  completed_plans: 324
+  completed_plans: 325
   percent: 82
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 ## Current Position
 
 Phase: 103 (Themed Error Pages) — EXECUTING
-Plan: 17 of 18
+Plan: 18 of 18
 Status: Ready to execute
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
 Last activity: 2026-11-19 — Phase 103 execution started
@@ -113,6 +113,7 @@ introduced by Phase 87.
 | Phase 96 P12 | 4h | 3 tasks | 2 files |
 | Phase 103 P11 | 80min | 3 tasks | 0 files |
 | Phase 103 P13 | 75min | 3 tasks | 9 files |
+| Phase 103 P17 | 35min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -271,6 +272,7 @@ New as of 2026-10-21 (Phase 93):
 
 - **Resolved 2026-10-22: the four real-phone checks passed** on the operator's phone after v5.7.0 shipped (`93-UAT.md` 4/4). The two mobile colour findings from the local run (dim refusal red, Bootstrap-blue switches) were fixed in `platform-group.mobile.css`.
 - **Phase 93 code-review info items IN-01..IN-05 are open, all optional** (see `93-REVIEW.md`); the UI review's three warnings are in `93-UI-REVIEW.md`. Nyquist validation (`/gsd-validate-phase 93`) was not run.
+- Phase 103: the Go back that error-actions.js reveals has no href and cannot be reached with Tab (found by the 103-17 closing sweep; WINDOWS 34); needs a gap-closure plan before Gate 2
 
 ### Quick Tasks Completed
 
@@ -304,8 +306,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-12-03T13:06:18.356Z
-Stopped at: Completed 103-16-PLAN.md
+Last session: 2026-12-03T13:40:19.066Z
+Stopped at: Completed 103-17-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
