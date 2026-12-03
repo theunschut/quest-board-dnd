@@ -8,7 +8,10 @@
 //  4. this tool did not start it: print port/expected/actual, exit 1 (never stopped, with or without --restart)
 // Email can never leave the machine: every start forces EmailSettings__SuppressSending=true and SMTP 127.0.0.1:1025
 // (the qb-mailpit sink) after any --env pairs; an --env pair that turns suppression off or names another SMTP host is
-// refused, and the listener's /proc environment is verified once /health answers.
+// refused (key names compared case-insensitively, and no differently cased twin is passed on), and the listener's /proc
+// environment is verified once /health answers. Note: the started app also runs its background-job server against the
+// configured database, so a queued job from the shared database can be picked up by a review instance; with suppression
+// on it is marked done without sending anything.
 // The pid file records the dotnet-run pid on line 1 and the absolute source tree on line 2.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
@@ -26,15 +29,18 @@ for (let i = 0; i < argv.length; i++) {
 }
 const [srcIn, portIn] = pos;
 const pairKey = p => String(p).slice(0, String(p).indexOf('=')), pairVal = p => String(p).slice(String(p).indexOf('=') + 1);
+// Environment variable names are case-insensitive to ASP.NET Core configuration, so every key test is too.
+const EMAIL_KEY = /^emailsettings(?:__|:)(suppresssending|smtpserver|smtpport)$/i;
+const emailKey = p => (pairKey(p).match(EMAIL_KEY)?.[1] ?? '').toLowerCase();
 for (const p of envPairs) {
   if (!String(p).includes('=')) { console.error(`run-app: malformed --env pair "${p}"`); process.exit(2); }
-  if (pairKey(p) === 'EmailSettings__SuppressSending' && pairVal(p).toLowerCase() !== 'true') {
+  if (emailKey(p) === 'suppresssending' && pairVal(p).toLowerCase() !== 'true') {
     console.error('run-app: refusing --env EmailSettings__SuppressSending=false (email suppression is always forced on)'); process.exit(1);
   }
-  if (pairKey(p) === 'EmailSettings__SmtpServer' && pairVal(p) !== '127.0.0.1') {
+  if (emailKey(p) === 'smtpserver' && pairVal(p) !== '127.0.0.1') {
     console.error('run-app: refusing an SMTP host other than 127.0.0.1'); process.exit(1);
   }
-  if (pairKey(p) === 'EmailSettings__SmtpPort' && pairVal(p) !== '1025') {
+  if (emailKey(p) === 'smtpport' && pairVal(p) !== '1025') {
     console.error('run-app: refusing an SMTP port other than 1025'); process.exit(1);
   }
 }
@@ -92,8 +98,17 @@ if (lp) {
 
 const logFile = logFile0;
 const out = openSync(logFile, 'w');
+// No differently cased twin of a forced key may reach the app, whether it came from --env or from this shell's own
+// environment: which twin the configuration provider keeps would otherwise depend on enumeration order.
+const withoutEmailKeys = pairs => pairs.filter(([k]) => !EMAIL_KEY.test(k));
+const childEnv = {
+  ...Object.fromEntries(withoutEmailKeys(Object.entries(process.env))),
+  ASPNETCORE_ENVIRONMENT: 'Development',
+  ...Object.fromEntries(withoutEmailKeys(envPairs.map(p => [pairKey(p), pairVal(p)]))),
+  ...FORCED_EMAIL,
+};
 const child = spawn('dotnet', ['run', '--project', 'QuestBoard.Service', '--no-launch-profile', '--urls', `http://localhost:${port}`], {
-  cwd: SRC, detached: true, stdio: ['ignore', out, out], env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ...Object.fromEntries(envPairs.map(p => [pairKey(p), pairVal(p)])), ...FORCED_EMAIL },
+  cwd: SRC, detached: true, stdio: ['ignore', out, out], env: childEnv,
 });
 child.unref();
 writeFileSync(pidFile, `${child.pid}\n${SRC}\n`);
@@ -110,6 +125,11 @@ for (let i = 0; i < 180; i++) {
       try { env = readFileSync(`/proc/${pid}/environ`, 'utf8'); } catch { /* unreadable */ }
       const have = new Set(env.split('\0'));
       const missing = Object.entries(FORCED_EMAIL).filter(([k, v]) => !have.has(`${k}=${v}`)).map(([k]) => k);
+      // Any entry that names a forced setting in another spelling or with another value also fails the check.
+      for (const entry of have) {
+        const i = entry.indexOf('=');
+        if (i > 0 && EMAIL_KEY.test(entry.slice(0, i)) && !Object.entries(FORCED_EMAIL).some(([k, v]) => entry === `${k}=${v}`)) missing.push(entry.slice(0, i));
+      }
       if (!pid || missing.length) {
         console.error(`run-app: forced email overrides not present in the listener's environment (${missing.join(', ') || 'no listener pid'})`);
         process.exit(1);
