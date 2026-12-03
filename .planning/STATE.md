@@ -5,15 +5,15 @@ milestone_name: Rolling Improvements
 current_phase: 103
 current_phase_name: Themed Error Pages
 status: executing
-stopped_at: Completed 103-12-PLAN.md
-last_updated: "2026-12-03T11:58:14.055Z"
+stopped_at: Completed 103-13-PLAN.md
+last_updated: "2026-12-03T12:18:05.330Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 100 Gate 2 answered (e5 heading fix made); ready for the v6.5.0 release hand-off
 progress:
   total_phases: 33
   completed_phases: 27
   total_plans: 355
-  completed_plans: 320
+  completed_plans: 321
   percent: 82
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 ## Current Position
 
 Phase: 103 (Themed Error Pages) — EXECUTING
-Plan: 13 of 18
+Plan: 14 of 18
 Status: Ready to execute
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
 Last activity: 2026-11-19 — Phase 103 execution started
@@ -112,6 +112,7 @@ introduced by Phase 87.
 | Phase 96 P11 | 30min | 3 tasks | 0 files |
 | Phase 96 P12 | 4h | 3 tasks | 2 files |
 | Phase 103 P11 | 80min | 3 tasks | 0 files |
+| Phase 103 P13 | 75min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -196,6 +197,8 @@ v8.0's decision log has been archived — see `.planning/PROJECT.md` Key Decisio
 - [Phase 103]: [103-12] Gate 1: Direction A approved (64px seal with the status glyph in the card body, plain title, seal edge kept)
 - [Phase 103]: [103-12] Gate 1: button roles approved as drawn — Home the one wood primary (Log in on the anonymous 403), Go back/Log out/Log in neutral, Switch board informational; anonymous 403 keeps the contract order (Log in middle, Home rightmost); phone primary first
 - [Phase 103]: [103-12] Gate 1: phone layout approved (one full-width column, brand-only static bar, footer); no copy changes; all mocks at v1, answers in gate1/answers.json
+- [Phase 103]: [103-13] the reference hint on the error page takes the card colour (--qb-fg), not the muted tone, because the muted tone measured 4.25:1 over the lightest board pixel
+- [Phase 103]: [103-13] the error page's Log out form opts into the site script's submit lock (data-disable-on-submit); the lock is opt-in, not on every form
 
 ### Roadmap Evolution
 
@@ -301,8 +304,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-12-03T11:58:14.011Z
-Stopped at: Completed 103-12-PLAN.md
+Last session: 2026-12-03T12:18:00.450Z
+Stopped at: Completed 103-13-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
