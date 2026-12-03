@@ -291,4 +291,33 @@ public class GroupSessionMiddlewareIntegrationTests(WebApplicationFactoryBase fa
             factory.TestGroupContext.ActiveGroupId = 1;
         }
     }
+
+    // The error endpoint is on the exempt-path list, so a viewer with no active board who opens an
+    // error address directly gets the error page itself, never the board picker or a redirect.
+    [Theory]
+    [InlineData("/Error/404", HttpStatusCode.NotFound, "Page not found")]
+    [InlineData("/Error/500", HttpStatusCode.InternalServerError, "Something went wrong")]
+    public async Task AuthenticatedUser_NoActiveGroup_DirectErrorAddress_RendersThemedPageWithoutRedirect(
+        string url, HttpStatusCode expectedStatus, string heading)
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "noboarddirecterror", "noboarddirecterror@example.com", roles: ["Player"]);
+
+        factory.TestGroupContext.ActiveGroupId = null;
+        try
+        {
+            var response = await client.SendAsync(
+                BrowserNavigation(url), TestContext.Current.CancellationToken);
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+            response.StatusCode.Should().Be(expectedStatus);
+            response.Headers.Location.Should().BeNull();
+            body.Should().Contain(heading);
+        }
+        finally
+        {
+            factory.TestGroupContext.ActiveGroupId = 1;
+        }
+    }
 }

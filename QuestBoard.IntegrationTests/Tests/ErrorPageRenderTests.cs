@@ -1077,4 +1077,27 @@ public class ErrorPageSwitchBoardFailureTests(FailingMembershipReadFactory facto
         body.Should().NotContain("/groups/pick");
         body.Should().Contain("/Account/Logout");
     }
+
+    // The error page writes no log line of its own. A membership read that fails while the error page
+    // is building the Switch board button is swallowed silently, so neither the controller's category
+    // nor the failure text may appear in the captured log.
+    [Fact]
+    public async Task NotFound_WhenTheMembershipReadFails_WritesNoErrorControllerLogLine()
+    {
+        await TestDataHelper.SeedDefaultGroupAsync(factory.Services);
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, $"faillog_{suffix}", $"faillog_{suffix}@test.com");
+
+        factory.LogCapture.Clear();
+
+        var (status, _) = await ErrorPageRenderTests.SendAsync(
+            client, ErrorPageRenderTests.Navigation("/Error/404"));
+
+        status.Should().Be(HttpStatusCode.NotFound);
+        factory.LogCapture.Entries.Should().NotContain(entry => entry.Category.Contains("ErrorController"));
+        // Records carry the exception's ToString() after the message, so this catches a logged exception
+        // even though the formatted message alone would not name the failure.
+        factory.LogCapture.Records.Should().NotContain(record => record.Contains("the membership read is down"));
+    }
 }
