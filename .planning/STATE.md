@@ -219,6 +219,7 @@ v8.0 shipped exactly as originally roadmapped: 7 phases (65–71), 26 plans, 100
 - Phase 102 added 2026-11-11: Board deletion -- deleting a member-less board currently 500s because quests, characters, events and other board-owned rows have no delete rule; delete what belongs to the board, unlink what must outlive it, keep the no-members guard. Reported by the operator.
 - Phase 103 added 2026-11-18: Themed Error Pages -- serve a themed error page for failed requests with Back, Home (`/`) and Log out buttons; prompted by the plain 404 a member gets when a link points to a board other than the active one. Reported by the operator.
 - Phase 104 added 2026-12-03: Spectator event signup -- let a member answer an event as a spectator, a fourth choice beside Yes / Maybe / No. Feature request from a board user relayed by the operator. Whether a spectator counts toward attendance totals, quest seats and the waitlist, and how the calendar feed labels it, are left to discuss-phase.
+- Phase 104 planned 2026-12-03: 8 plans in 3 waves (104-01..104-08), plan check passed; ready to execute once Phase 103 is finished. Current Position is left on Phase 103 while it is still executing.
 
 ### Pending Todos
 

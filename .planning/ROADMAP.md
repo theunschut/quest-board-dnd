@@ -2535,9 +2535,27 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-19 
 ### Phase 104: Spectator event signup
 
 **Goal:** A member can answer an event as a spectator, a fourth choice beside Yes, Maybe and No, and the event's signup list shows spectators apart from players. Feature request from a board user relayed by the operator. Left to discuss-phase: whether spectators count in attendance totals and the availability overviews, whether the choice also applies to quest signups (where it would touch seats and the waitlist), and how the calendar feed labels a spectator answer.
-**Requirements**: TBD
+**Requirements**: TBD (CONTEXT decisions D-01..D-11 serve as each plan's requirements)
 **Depends on:** Phase 103
-**Plans:** 0 plans
+**Plans:** 8 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 104 to break down)
+
+Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-11 serve as each plan's requirements. The spectator answer is stored by appending `Spectator = 3` to the shared `VoteType`; quest date votes are confined by backstops that land before the member exists. The user accepted at plan review (2026-12-03) the single extension of the `CalendarFeedWriterTests` member-count tripwire from 3 to 4.
+
+**Wave 1**
+
+- [ ] 104-01-PLAN.md — The "Allow spectators" option stored: `AllowSpectators` on events and series, the `AddEventSpectators` migration backfilled off, Create persistence facts
+- [ ] 104-02-PLAN.md — Quest containment below the controller: `IsQuestVote` with its tripwire, and domain and repository backstops on every quest date-vote write, signup creation included
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 104-03-PLAN.md — `VoteType.Spectator`, the two tripwire extensions, Edit copying the option, the `SetAvailability` refusal, and the three quest controller guards
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 104-04-PLAN.md — "Allow spectators" checkbox on Create and Edit, campaign rows stay unconfirmed Yes, board move keeps the option and answers, event repository backstop
+- [ ] 104-05-PLAN.md — Board Availability and My Agenda: Spectator cell state through the shared partial, legend entry, and the "· N Spectating" count figure
+- [ ] 104-06-PLAN.md — Calendar feed: the " (spectating)" title suffix, nothing else about the entry changes
+- [ ] 104-07-PLAN.md — Event Details: Spectate button and badge, spectators listed apart from players, EVTAVAIL-01 note
+- [ ] 104-08-PLAN.md — Recurring series carry the option on create, first pass, top-up and "this and future" edits
