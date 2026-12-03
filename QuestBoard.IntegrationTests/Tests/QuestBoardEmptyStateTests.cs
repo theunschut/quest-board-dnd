@@ -46,7 +46,8 @@ public class QuestBoardEmptyStateTests(WebApplicationFactoryBase factory)
             GroupId = 1,
             CreatedAt = DateTime.UtcNow,
             IsFinalized = finalized,
-            FinalizedDate = finalized ? new DateTime(2026, 11, 29, 19, 0, 0) : null
+            // Relative to today so the finalized quest stays upcoming; the board hides finalized quests once their date has passed.
+            FinalizedDate = finalized ? DateTime.UtcNow.Date.AddDays(30).AddHours(19) : null
         };
         foreach (var playerId in signedUpPlayerIds)
             quest.PlayerSignups.Add(new PlayerSignupEntity { PlayerId = playerId, IsSelected = true });
