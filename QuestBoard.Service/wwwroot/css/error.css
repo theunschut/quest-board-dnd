@@ -1,0 +1,99 @@
+/*
+ * The shared error page: one glass card on the oak board holding the status title, a round seal with the status
+ * glyph, the one fixed sentence and a row of actions. Every value is a token from tokens.css, and the rules sit in the
+ * pages layer so they outrank Bootstrap without an important flag; the card, its title band, the buttons and the
+ * footer are the shared components, untouched.
+ *
+ * The seal and the reference chip are opaque and sit inside the blurred card, so neither draws a blur or a shadow
+ * of its own. Nothing on the page moves.
+ */
+@layer pages {
+  /* Clears the fixed bar the body already makes room for. */
+  .error-page {
+    padding-block-start: var(--qb-space-2xl);
+  }
+
+  /* Seal, sentence and reference stack on one centred axis. */
+  .error-page-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--qb-space-md);
+  }
+
+  /*
+   * The glyph colour comes from the variant on the page wrapper, so the icon never carries a colour utility. The
+   * colour is never the only carrier of the status: the heading, the docket number and the glyph shape say it too.
+   */
+  .error-page--404 { --error-glyph: var(--qb-fg); }
+  .error-page--403 { --error-glyph: var(--qb-warning-text); }
+  .error-page--400 { --error-glyph: var(--qb-warning-text); }
+  .error-page--429 { --error-glyph: var(--qb-info-text); }
+  .error-page--500 { --error-glyph: var(--qb-danger-text); }
+  .error-page--409 { --error-glyph: var(--qb-neutral-text); }
+  .error-page--generic { --error-glyph: var(--qb-neutral-text); }
+
+  /*
+   * An opaque dark disc with a fine parchment edge: a hairline ring on the outside and a second hairline ring four
+   * pixels in from it. It is a fixed-size disc, not a clipping box.
+   */
+  .error-seal {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--qb-space-3xl);
+    block-size: var(--qb-space-3xl);
+    border: 1px solid var(--qb-surface-glass-border);
+    border-radius: var(--qb-radius-pill);
+    background-color: var(--qb-surface-overlay);
+    box-shadow:
+      inset 0 0 0 var(--qb-space-xs) var(--qb-surface-overlay),
+      inset 0 0 0 calc(var(--qb-space-xs) + 1px) color-mix(in srgb, var(--qb-fg) 25%, transparent);
+    color: var(--error-glyph, var(--qb-fg));
+    font-size: var(--qb-text-xl);
+    line-height: 1;
+  }
+
+  /* The message: body size, the card's own colour, never muted, a readable measure. */
+  .error-sentence {
+    max-inline-size: 40ch;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  /* The stamped reference: an opaque chip a member can select in one click and quote. */
+  .error-reference {
+    display: inline-block;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: var(--qb-space-xs) var(--qb-space-sm);
+    border: 1px solid var(--qb-surface-glass-border);
+    border-radius: var(--qb-radius-sm);
+    background-color: var(--qb-surface-overlay);
+    font-size: var(--qb-text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .error-reference-label {
+    color: var(--qb-fg-muted);
+    font-weight: var(--qb-weight-regular);
+  }
+
+  .error-reference-id {
+    color: var(--qb-fg);
+    font-weight: var(--qb-weight-strong);
+    user-select: all;
+  }
+
+  /* Go back sits at the left, the other actions at the right; the right group stays right when Go back is hidden. */
+  .error-actions form {
+    margin: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .error-actions .btn {
+      transition: none;
+    }
+  }
+}

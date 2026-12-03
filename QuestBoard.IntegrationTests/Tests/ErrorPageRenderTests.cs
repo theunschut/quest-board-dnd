@@ -272,16 +272,127 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
     {
         var client = await SignedInClientAsync("actionorder");
 
-        var (_, body) = await SendAsync(client, Navigation($"/Quest/Details/{int.MaxValue}"));
+        var (_, body) = await SendAsync(client, DesktopNavigation($"/Quest/Details/{int.MaxValue}"));
+        var row = ActionRow(body);
 
         Regex.Matches(body, "btn-primary").Count.Should().Be(1);
-        var back = body.IndexOf("data-history-back", StringComparison.Ordinal);
-        var logout = body.IndexOf("/Account/Logout", StringComparison.Ordinal);
-        var home = body.IndexOf("href=\"/\"", StringComparison.Ordinal);
+        var back = row.IndexOf("data-history-back", StringComparison.Ordinal);
+        var logout = row.IndexOf("/Account/Logout", StringComparison.Ordinal);
+        var home = row.IndexOf("href=\"/\"", StringComparison.Ordinal);
         back.Should().BeGreaterThan(-1);
         logout.Should().BeGreaterThan(back);
         home.Should().BeGreaterThan(logout);
-        Regex.Matches(body, "<i class=\"fas [^\"]* me-2\" aria-hidden=\"true\"></i>").Count.Should().BeGreaterThanOrEqualTo(3);
+        Regex.Matches(row, "<i class=\"fas [^\"]* me-2\" aria-hidden=\"true\"></i>").Count.Should().BeGreaterThanOrEqualTo(3);
+    }
+
+    // ---- The desktop look: chrome, page sheet, seal and action row ----------------------------------------------
+
+    private const string DesktopUserAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+    internal static HttpRequestMessage DesktopNavigation(string url, string? referer = null)
+    {
+        var request = Navigation(url);
+        request.Headers.TryAddWithoutValidation("User-Agent", DesktopUserAgent);
+        if (referer != null)
+            request.Headers.TryAddWithoutValidation("Referer", referer);
+        return request;
+    }
+
+    // The action row: from the row's opening tag to the end of main, so the brand link in the bar never counts.
+    internal static string ActionRow(string body)
+    {
+        var start = body.IndexOf("class=\"error-actions", StringComparison.Ordinal);
+        start.Should().BeGreaterThan(-1, "the page draws one action row");
+        var end = body.IndexOf("</main>", start, StringComparison.Ordinal);
+        end.Should().BeGreaterThan(start);
+        return body[start..end];
+    }
+
+    private static readonly Regex ButtonElement = new(
+        "<(?<tag>a|button)\\b(?<attrs>[^>]*)>(?<inner>.*?)</\\k<tag>>", RegexOptions.Singleline | RegexOptions.Compiled);
+
+    // Every button of a row in document order: its visible label, its role class and whether it starts hidden.
+    internal static List<(string Label, string Role, bool Hidden)> Buttons(string row) =>
+        ButtonElement.Matches(row)
+            .Select(m => (Attrs: m.Groups["attrs"].Value, Inner: m.Groups["inner"].Value))
+            .Select(b => (b.Attrs, b.Inner, Role: Regex.Match(b.Attrs, "class=\"btn btn-(?<role>[a-z]+)\"")))
+            .Where(b => b.Role.Success)
+            .Select(b => (
+                Label: WebUtility.HtmlDecode(Regex.Replace(b.Inner, "<[^>]+>", string.Empty)).Trim(),
+                Role: b.Role.Groups["role"].Value,
+                Hidden: Regex.IsMatch(b.Attrs, "\\shidden\\b")))
+            .ToList();
+
+    private static string MainNav(string body)
+    {
+        var nav = Regex.Match(body, "<nav\\b[^>]*aria-label=\"Main\"[^>]*>(?<inner>.*?)</nav>", RegexOptions.Singleline);
+        nav.Success.Should().BeTrue("the bar is a nav labelled Main");
+        return nav.Groups["inner"].Value;
+    }
+
+    [Fact]
+    public async Task DesktopNotFound_ForAOneBoardViewer_RendersTheBrandOnlyChromeAndThePageSheet()
+    {
+        var client = await SignedInClientWithBoardsAsync("chrome", boards: 1);
+
+        var (status, body) = await SendAsync(client, DesktopNavigation($"/Quest/Details/{int.MaxValue}"));
+
+        status.Should().Be(HttpStatusCode.NotFound);
+        var skip = body.IndexOf("class=\"visually-hidden-focusable skip-link\"", StringComparison.Ordinal);
+        var header = body.IndexOf("<header", StringComparison.Ordinal);
+        var main = body.IndexOf("<main id=\"main-content\" tabindex=\"-1\">", StringComparison.Ordinal);
+        skip.Should().BeGreaterThan(-1);
+        header.Should().BeGreaterThan(skip, "the skip link comes first");
+        main.Should().BeGreaterThan(header);
+
+        var nav = MainNav(body);
+        var links = Regex.Matches(nav, "<a\\b[^>]*>").Select(m => m.Value).ToList();
+        links.Should().ContainSingle("the bar holds only the brand link");
+        links[0].Should().Contain("class=\"navbar-brand\"").And.Contain("href=\"/\"");
+        nav.Should().NotContain("<form").And.NotContain("Logout").And.NotContain("Log out");
+
+        body.Should().Contain("<footer class=\"navbar navbar-dark chrome-footer\">");
+        body.IndexOf("<footer", StringComparison.Ordinal).Should().BeGreaterThan(main);
+        Regex.Matches(body, "href=\"/css/error\\.css(?:\\?v=[^\"]*)?\"").Count.Should().Be(1, "the page sheet is linked once");
+        body.IndexOf("/css/error.css", StringComparison.Ordinal).Should().BeGreaterThan(
+            body.IndexOf("/css/shell.css", StringComparison.Ordinal), "the page sheet follows the foundation");
+        body.Should().Contain("/js/site.js");
+        body.Should().NotContain("bootstrap.bundle");
+        body.Should().NotContain("toast");
+    }
+
+    [Fact]
+    public async Task DesktopNotFound_DrawsTheCompassSealInsideTheVariantWrapperUnderAPlainTitle()
+    {
+        var client = await SignedInClientWithBoardsAsync("seal", boards: 1);
+
+        var (_, body) = await SendAsync(client, DesktopNavigation($"/Quest/Details/{int.MaxValue}"));
+
+        body.Should().Contain("class=\"error-page error-page--404\"");
+        body.Should().MatchRegex("<div class=\"error-seal\">\\s*<i class=\"fas fa-compass\" aria-hidden=\"true\"></i>\\s*</div>");
+        Regex.Matches(body, "<h1\\b").Count.Should().Be(1);
+        Regex.Match(body, "<h1\\b[^>]*>(?<t>.*?)</h1>", RegexOptions.Singleline).Groups["t"].Value.Trim()
+            .Should().Be("Page not found", "the title is plain: the glyph lives in the seal");
+        body.Should().MatchRegex("<p class=\"error-sentence\">It may have been removed");
+        body.IndexOf("<hr>", StringComparison.Ordinal).Should().BeLessThan(
+            body.IndexOf("class=\"error-actions", StringComparison.Ordinal));
+        Regex.Matches(body, "btn-primary").Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DesktopNotFound_ForAOneBoardViewer_OrdersGoBackLogOutHomeWithHomeThePrimary()
+    {
+        var client = await SignedInClientWithBoardsAsync("roworder", boards: 1);
+
+        var (_, body) = await SendAsync(client, DesktopNavigation($"/Quest/Details/{int.MaxValue}", "http://localhost/Quests"));
+
+        var row = ActionRow(body);
+        row.Should().StartWith("class=\"error-actions d-flex flex-wrap justify-content-between gap-2\"");
+        Buttons(row).Select(b => (b.Label, b.Role)).Should().Equal(
+            ("Go back", "secondary"), ("Log out", "secondary"), ("Home", "primary"));
+        row.Should().MatchRegex("<div class=\"d-flex flex-wrap gap-2 justify-content-end ms-auto\">",
+            "the right group keeps right when Go back is hidden");
     }
 
     private async Task<HttpClient> SignedInClientWithBoardsAsync(string prefix, int boards)

@@ -14,8 +14,17 @@
     <link rel="stylesheet" href="~/css/shell.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100 shell-fixed-nav">
 <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to main content</a>
+
+@* The error page reads nothing about the viewer's board, so the bar carries only the brand, which leads home. *@
+<header>
+<nav class="navbar navbar-dark chrome fixed-top" aria-label="Main">
+    <div class="container-fluid px-3">
+        <a class="navbar-brand" href="/"><i class="fas fa-dice-d20" aria-hidden="true"></i> D&amp;D Quest Board</a>
+    </div>
+</nav>
+</header>
 
 <div class="container mt-4 flex-grow-1">
     <main id="main-content" tabindex="-1">
@@ -23,6 +32,9 @@
     </main>
 </div>
 
+<partial name="_Footer" />
+
+<script src="~/js/site.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
