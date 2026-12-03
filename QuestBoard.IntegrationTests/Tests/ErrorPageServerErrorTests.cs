@@ -14,7 +14,7 @@ namespace QuestBoard.IntegrationTests.Tests;
 public class ErrorPageServerErrorTests(ThrowingQuestServiceFactory factory) : IClassFixture<ThrowingQuestServiceFactory>
 {
     private static readonly Regex ReferenceElement = new(
-        "<span class=\"error-reference\">(?<value>[^<]*)</span>", RegexOptions.Compiled);
+        "<span class=\"error-reference-id\">(?<value>[^<]*)</span>", RegexOptions.Compiled);
 
     private async Task<HttpClient> SignedInClientAsync()
     {

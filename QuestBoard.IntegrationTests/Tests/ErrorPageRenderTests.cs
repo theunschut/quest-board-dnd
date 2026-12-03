@@ -395,6 +395,131 @@ public class ErrorPageRenderTests(WebApplicationFactoryBase factory) : IClassFix
             "the right group keeps right when Go back is hidden");
     }
 
+    // ---- Every variant and viewer on the desktop layout --------------------------------------------------------
+
+    private const string Missing = "/Quest/Details/2147483647";
+
+    // Each row: the address, whether the viewer is signed in and on how many boards, and the action row as
+    // "label:role" in document order, which is also the visual order on the desktop layout.
+    public static TheoryData<string, bool, int, string> DesktopButtonMatrix => new()
+    {
+        { Missing, true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
+        { Missing, true, 2, "Go back:secondary|Switch board:info|Log out:secondary|Home:primary" },
+        { "/Error/404", false, 0, "Go back:secondary|Log in:secondary|Home:primary" },
+        { "/Error/403", true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
+        { "/Error/403", false, 0, "Go back:secondary|Log in:primary|Home:secondary" },
+        { "/Error/400", true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
+        { "/Error/400", false, 0, "Go back:secondary|Log in:secondary|Home:primary" },
+        { "/Error/409", true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
+        { "/Error/409", false, 0, "Go back:secondary|Log in:secondary|Home:primary" },
+        { "/Error/429", true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
+        { "/Error/429", false, 0, "Go back:secondary|Log in:secondary|Home:primary" },
+        { "/Error/500", true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
+        { "/Error/500", false, 0, "Go back:secondary|Log in:secondary|Home:primary" },
+        { "/Error/418", true, 1, "Go back:secondary|Log out:secondary|Home:primary" },
+        { "/Error/418", false, 0, "Go back:secondary|Log in:secondary|Home:primary" },
+        { "/Error/418", true, 2, "Go back:secondary|Log out:secondary|Home:primary" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DesktopButtonMatrix))]
+    public async Task DesktopActionRow_HoldsTheApprovedButtonsInOrderWithExactlyOnePrimary(
+        string url, bool signedIn, int boards, string expected)
+    {
+        var client = signedIn
+            ? await SignedInClientWithBoardsAsync("matrix", boards)
+            : factory.CreateClient();
+
+        var (_, body) = await SendAsync(client, DesktopNavigation(url));
+
+        var actual = string.Join("|", Buttons(ActionRow(body)).Select(b => $"{b.Label}:{b.Role}"));
+        actual.Should().Be(expected);
+        Regex.Matches(body, "btn-primary").Count.Should().Be(1, "a page has one commit action");
+        Regex.Matches(body, "<h1\\b").Count.Should().Be(1);
+    }
+
+    public static TheoryData<string, string, string> VariantGlyphs => new()
+    {
+        { "/Error/404", "404", "fa-compass" },
+        { "/Error/403", "403", "fa-lock" },
+        { "/Error/400", "400", "fa-circle-exclamation" },
+        { "/Error/429", "429", "fa-hourglass-half" },
+        { "/Error/500", "500", "fa-triangle-exclamation" },
+        { "/Error/409", "409", "fa-layer-group" },
+        { "/Error/418", "generic", "fa-circle-question" },
+    };
+
+    [Theory]
+    [MemberData(nameof(VariantGlyphs))]
+    public async Task EveryVariant_CarriesItsModifierAndItsGlyphInTheSeal(string url, string variant, string glyph)
+    {
+        var (_, body) = await SendAsync(factory.CreateClient(), DesktopNavigation(url));
+
+        body.Should().Contain($"class=\"error-page error-page--{variant}\"");
+        body.Should().MatchRegex($"<div class=\"error-seal\">\\s*<i class=\"fas {glyph}\" aria-hidden=\"true\"></i>\\s*</div>");
+        Regex.Matches(body, "class=\"error-seal\"").Count.Should().Be(1);
+    }
+
+    private static readonly Regex ReferenceChip = new(
+        "<p class=\"error-reference\"><span class=\"error-reference-label\">Reference:</span> " +
+        "<span class=\"error-reference-id\">(?<id>[^<]+)</span></p>\\s*" +
+        "<p class=\"form-text mb-0\">Quote this reference if you ask for help\\.</p>",
+        RegexOptions.Compiled);
+
+    [Fact]
+    public async Task ServerError_DrawsTheReferenceChipAndHintInsideTheCentredBody()
+    {
+        var (_, body) = await SendAsync(factory.CreateClient(), DesktopNavigation("/Error/500"));
+
+        var chip = ReferenceChip.Match(body);
+        chip.Success.Should().BeTrue("the 500 carries one reference chip followed by its hint");
+        chip.Groups["id"].Value.Should().NotBeNullOrWhiteSpace();
+        ReferenceChip.Matches(body).Count.Should().Be(1);
+        var bodyStart = body.IndexOf("class=\"error-page-body", StringComparison.Ordinal);
+        chip.Index.Should().BeGreaterThan(bodyStart);
+        chip.Index.Should().BeLessThan(body.IndexOf("<hr>", StringComparison.Ordinal), "the chip sits above the rule");
+    }
+
+    [Theory]
+    [InlineData("/Error/404")]
+    [InlineData("/Error/400")]
+    [InlineData("/Error/403")]
+    [InlineData("/Error/409")]
+    [InlineData("/Error/429")]
+    [InlineData("/Error/418")]
+    public async Task EveryVariantButTheServerError_CarriesNoReference(string url)
+    {
+        var (_, body) = await SendAsync(factory.CreateClient(), DesktopNavigation(url));
+
+        body.Should().NotContain("error-reference");
+        body.Should().NotContain("Quote this reference");
+    }
+
+    [Fact]
+    public async Task GoBackScript_IsLoadedOnceAfterTheSiteScript_AndGoBackStartsHiddenWithoutAReferer()
+    {
+        var (_, body) = await SendAsync(factory.CreateClient(), DesktopNavigation("/Error/404"));
+
+        var scripts = Regex.Matches(body, "<script src=\"/js/error-actions\\.js(?:\\?v=[^\"]*)?\"></script>");
+        scripts.Count.Should().Be(1, "the page script is loaded once from the view");
+        scripts[0].Index.Should().BeGreaterThan(body.IndexOf("/js/site.js", StringComparison.Ordinal));
+        var back = Buttons(ActionRow(body)).First();
+        back.Label.Should().Be("Go back");
+        back.Hidden.Should().BeTrue("with no same-site Referer only the script may reveal it");
+    }
+
+    [Fact]
+    public async Task LogOut_SubmitIsLockedByTheSiteScriptWhileInFlight()
+    {
+        var client = await SignedInClientAsync("logoutlock");
+
+        var (_, body) = await SendAsync(client, DesktopNavigation("/Error/404"));
+
+        var form = Regex.Match(body, "<form\\b[^>]*action=\"/Account/Logout\"[^>]*>");
+        form.Success.Should().BeTrue();
+        form.Value.Should().MatchRegex("\\sdata-disable-on-submit\\b", "the site script locks opted-in forms on submit");
+    }
+
     private async Task<HttpClient> SignedInClientWithBoardsAsync(string prefix, int boards)
     {
         await TestDataHelper.SeedDefaultGroupAsync(factory.Services);

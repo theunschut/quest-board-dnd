@@ -28,6 +28,12 @@ public class ErrorPageViewModel
     public bool IsAuthenticated { get; init; }
 
     /// <summary>
+    /// True on the 403 for a signed-out viewer, where logging in is the fix: Log in takes the one primary role and
+    /// Home steps back to a neutral one. Every other page keeps Home as its primary.
+    /// </summary>
+    public bool LogInIsThePrimary => StatusCode == 403 && !IsAuthenticated;
+
+    /// <summary>
     /// A local path and query taken from a same-site Referer, or null. When null the Go back link is
     /// rendered hidden, and a script reveals it only when the browser has a history to go back through.
     /// </summary>

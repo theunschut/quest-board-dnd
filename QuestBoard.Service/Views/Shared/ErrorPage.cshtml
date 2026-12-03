@@ -22,8 +22,8 @@
                         <p class="error-sentence">@Model.Sentence</p>
                         @if (Model.Reference is not null)
                         {
-                            <p>Reference: <span class="error-reference">@Model.Reference</span></p>
-                            <p class="form-text">Quote this reference if you ask for help.</p>
+                            <p class="error-reference"><span class="error-reference-label">Reference:</span> <span class="error-reference-id">@Model.Reference</span></p>
+                            <p class="form-text mb-0">Quote this reference if you ask for help.</p>
                         }
                     </div>
                     <hr>
@@ -49,11 +49,11 @@
                             }
                             else
                             {
-                                <a asp-controller="Account" asp-action="Login" asp-area="" asp-route-returnUrl="@Model.LoginReturnUrl" class="btn btn-secondary">
+                                <a asp-controller="Account" asp-action="Login" asp-area="" asp-route-returnUrl="@Model.LoginReturnUrl" class="btn @(Model.LogInIsThePrimary ? "btn-primary" : "btn-secondary")">
                                     <i class="fas fa-sign-in-alt me-2" aria-hidden="true"></i>Log in
                                 </a>
                             }
-                            <a href="/" class="btn btn-primary">
+                            <a href="/" class="btn @(Model.LogInIsThePrimary ? "btn-secondary" : "btn-primary")">
                                 <i class="fas fa-home me-2" aria-hidden="true"></i>Home
                             </a>
                         </div>
@@ -63,3 +63,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/error-actions.js" asp-append-version="true"></script>
+}

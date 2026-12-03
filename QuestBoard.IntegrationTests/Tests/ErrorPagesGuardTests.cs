@@ -89,6 +89,9 @@ public class ErrorPagesGuardTests
         "QuestBoard.IntegrationTests/Security/CrossBoardVisibilityMatrixTests.cs",
         "QuestBoard.IntegrationTests/Controllers/CrossBoardPickerSkipTests.cs",
         "docs/server-setup.md",
+        "QuestBoard.Service/wwwroot/css/error.css",
+        "QuestBoard.Service/wwwroot/js/error-actions.js",
+        "QuestBoard.IntegrationTests/Tests/UiFoundationLayerGuardTests.cs",
     ];
 
     // Written as regex data, each forbidden shape built from fragments, so this file never holds the shapes it
@@ -159,6 +162,315 @@ public class ErrorPagesGuardTests
         program.Should().NotContain("UseDeveloperExceptionPage", "the developer page stays the host's Development answer");
         statusPages.Should().NotBeInRange(blockStart, blockEnd, "status pages run in every environment, Development included");
         gate.Should().NotBeInRange(blockStart, blockEnd, "the gate runs wherever the status pages run");
+    }
+
+    // ---- The error page's own view, layout, sheet and script -----------------------------------------------------
+
+    private const string CssRoot = "QuestBoard.Service/wwwroot/css";
+
+    private static readonly string[] ErrorViews =
+    [
+        "QuestBoard.Service/Views/Shared/ErrorPage.cshtml",
+    ];
+
+    private static readonly string[] ErrorLayouts =
+    [
+        "QuestBoard.Service/Views/Shared/_Layout.Error.cshtml",
+    ];
+
+    private const string DesktopErrorLayout = "QuestBoard.Service/Views/Shared/_Layout.Error.cshtml";
+
+    private static readonly string[] ErrorSheets =
+    [
+        CssRoot + "/error.css",
+    ];
+
+    private static readonly string[] ErrorScripts =
+    [
+        "QuestBoard.Service/wwwroot/js/error-actions.js",
+    ];
+
+    // The foundation, in the order every layout links it.
+    private static readonly string[] FoundationInOrder = ["app", "tokens", "base", "components", "shell"];
+
+    private static string StripCssComments(string css) => Regex.Replace(css, @"/\*[\s\S]*?\*/", " ");
+
+    private static string StripCssUrls(string css) =>
+        Regex.Replace(css, @"url\(\s*(?:""[^""]*""|'[^']*'|[^)]*)\s*\)", "url()", RegexOptions.IgnoreCase);
+
+    private static string StripRazorAndHtmlComments(string view)
+    {
+        var withoutRazor = Regex.Replace(view, @"@\*[\s\S]*?\*@", " ");
+        return Regex.Replace(withoutRazor, @"<!--[\s\S]*?-->", " ");
+    }
+
+    private static string StripScriptComments(string script) =>
+        Regex.Replace(Regex.Replace(script, @"/\*[\s\S]*?\*/", " "), @"(?m)^\s*//.*$", " ");
+
+    // A handful of named colours is enough to catch the habit; a hex, rgb() or hsl() value is caught whatever it is.
+    private static readonly (string Label, Regex Pattern)[] SheetPatterns =
+    [
+        ("a hex colour", new Regex(@"#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![\w-])")),
+        ("an rgb() colour", new Regex(@"\brgba?\(", RegexOptions.IgnoreCase)),
+        ("an hsl() colour", new Regex(@"\bhsla?\(", RegexOptions.IgnoreCase)),
+        ("a named colour", new Regex(
+            @"(?<![\w.#-])(?:white|black|red|green|blue|gold|brown|gray|grey|orange|yellow|purple|silver)(?![\w-])",
+            RegexOptions.IgnoreCase)),
+        ("an important flag", new Regex(@"!\s*important", RegexOptions.IgnoreCase)),
+        ("a keyframes block", new Regex(@"@(?:-webkit-)?keyframes\b", RegexOptions.IgnoreCase)),
+        ("an endless animation", new Regex(@"(?<![\w-])animation(?:-iteration-count)?\s*:[^;}]*\binfinite\b")),
+        ("a transition of every property", new Regex(@"(?<![\w-])transition(?:-property)?\s*:\s*all\b")),
+        ("an aspect ratio", new Regex(@"(?<![\w-])aspect-ratio\s*:")),
+        ("an object fit", new Regex(@"(?<![\w-])object-fit\s*:")),
+        // Every element on the error page holds an icon or sits around one, so nothing on it may clip.
+        ("an overflow that clips an icon", new Regex(@"(?<![\w-])overflow(?:-x|-y|-inline|-block)?\s*:\s*(?:hidden|clip)\b")),
+    ];
+
+    // What is wrong with an error page sheet: it must open the pages layer, then hold none of the shapes above.
+    private static List<string> SheetBreaks(string css)
+    {
+        var clean = StripCssUrls(StripCssComments(css));
+        var breaks = new List<string>();
+        if (!clean.TrimStart().StartsWith("@layer pages {", StringComparison.Ordinal))
+            breaks.Add("the sheet does not open the pages layer");
+        foreach (var (label, pattern) in SheetPatterns)
+            breaks.AddRange(pattern.Matches(clean).Select(m => $"{label}: {m.Value.Trim()}"));
+        return breaks;
+    }
+
+    // The ways a script can hand a string to the markup parser, or wire code or a look through an attribute.
+    private static readonly Regex[] ScriptBreakPatterns =
+    [
+        new(@"\.(?:innerHTML|outerHTML)\b"),
+        new(@"\binsertAdjacentHTML\b"),
+        new(@"\bdocument\.write(?:ln)?\b"),
+        new(@"\bcreateContextualFragment\b"),
+        new(@"\bsetAttribute\(\s*['""](?:on[a-z]+|style)['""]", RegexOptions.IgnoreCase),
+        new(@"\.on[a-z]+\s*=(?!=)"),
+        new(@"\.style\.cssText\b"),
+        new(@"\beval\s*\("),
+        new(@"\bnew\s+Function\s*\("),
+    ];
+
+    private static List<string> ScriptBreaks(string script)
+    {
+        var clean = StripScriptComments(script);
+        return ScriptBreakPatterns.SelectMany(p => p.Matches(clean).Select(m => m.Value)).ToList();
+    }
+
+    private static readonly (string Label, Regex Pattern)[] InlineCodePatterns =
+    [
+        ("a style attribute", new Regex(@"\sstyle\s*=", RegexOptions.IgnoreCase)),
+        ("a style element", new Regex(@"<style\b", RegexOptions.IgnoreCase)),
+        ("an inline script element", new Regex(@"<script\b(?![^>]*\bsrc\s*=)[^>]*>", RegexOptions.IgnoreCase)),
+        ("an inline event handler", new Regex(@"\son[a-z]+\s*=", RegexOptions.IgnoreCase)),
+        ("a clipping utility", new Regex(@"\boverflow-(?:hidden|clip)\b")),
+    ];
+
+    private static List<string> InlineCodeBreaks(string view)
+    {
+        var clean = StripRazorAndHtmlComments(view);
+        return InlineCodePatterns.SelectMany(p => p.Pattern.Matches(clean).Select(m => $"{p.Label}: {m.Value.Trim()}")).ToList();
+    }
+
+    // What an error layout must not do: read a service, render the toast partial or load the Bootstrap bundle. The
+    // error page answers when a side read has failed, so its layout must not depend on one.
+    private static readonly (string Label, Regex Pattern)[] LayoutReadPatterns =
+    [
+        ("an injected service", new Regex(@"@inject\b")),
+        ("a service lookup", new Regex(@"\b(?:RequestServices|GetService|GetRequiredService)\b")),
+        ("the toast partial", new Regex(@"_Toasts\b")),
+        ("the Bootstrap bundle", new Regex(@"bootstrap\.bundle", RegexOptions.IgnoreCase)),
+        ("a view component", new Regex(@"\bComponent\.InvokeAsync\b|<vc:", RegexOptions.IgnoreCase)),
+    ];
+
+    private static List<string> LayoutReadBreaks(string layout)
+    {
+        var clean = StripRazorAndHtmlComments(layout);
+        return LayoutReadPatterns.SelectMany(p => p.Pattern.Matches(clean).Select(m => $"{p.Label}: {m.Value}")).ToList();
+    }
+
+    private static readonly Regex LocalStylesheetHref = new(
+        @"<link\b[^>]*\brel=""stylesheet""[^>]*\bhref=""~/css/(?<name>[\w.\-]+)\.css""[^>]*>");
+
+    // What is wrong with the desktop error layout's stylesheets: the foundation linked in cascade order and nothing
+    // else (no legacy sheet, no phone sheet), then the Styles section after the last link.
+    private static List<string> DesktopCascadeBreaks(string layout)
+    {
+        var clean = StripRazorAndHtmlComments(layout);
+        var links = LocalStylesheetHref.Matches(clean).Select(m => (Name: m.Groups["name"].Value, m.Index)).ToList();
+        var breaks = new List<string>();
+
+        var names = links.Select(l => l.Name).ToList();
+        if (!names.SequenceEqual(FoundationInOrder))
+            breaks.Add($"links [{string.Join(", ", names)}] instead of the foundation [{string.Join(", ", FoundationInOrder)}]");
+        if (clean.Contains("mobile.css", StringComparison.Ordinal))
+            breaks.Add("links a phone sheet");
+        if (clean.Contains("legacy-pages.css", StringComparison.Ordinal))
+            breaks.Add("links the legacy sheet");
+
+        var styles = clean.IndexOf("RenderSectionAsync(\"Styles\"", StringComparison.Ordinal);
+        if (styles < 0)
+            breaks.Add("renders no Styles section");
+        else if (links.Count > 0 && styles < links[^1].Index)
+            breaks.Add("renders the Styles section before the last stylesheet link");
+
+        return breaks;
+    }
+
+    [Fact]
+    public void ErrorSheets_AreLayeredTokenOnlyAndStill()
+    {
+        foreach (var path in ErrorSheets)
+            SheetBreaks(ReadRepoFile(path)).Should().BeEmpty(
+                $"{path} opens the pages layer, names every colour by token and neither moves nor clips");
+    }
+
+    [Fact]
+    public void SheetScanner_FlagsEverySeededBreakAndAllowsACleanSheet()
+    {
+        const string clean = "/* a #fff note, overflow: hidden, transition: all */\n@layer pages {\n" +
+                             "  .a { color: var(--qb-fg); background: url(\"x.webp#red\"); transition: color 0.2s ease; }\n" +
+                             "  @media (prefers-reduced-motion: reduce) { .a { transition: none; } }\n}";
+        SheetBreaks(clean).Should().BeEmpty();
+
+        string[] seeded =
+        [
+            ".a { color: var(--qb-fg); }",
+            "@layer pages { .a { color: #f4e4bc; } }",
+            "@layer pages { .a { color: rgba(0, 0, 0, 0.5); } }",
+            "@layer pages { .a { color: hsl(30 50% 50%); } }",
+            "@layer pages { .a { color: white; } }",
+            "@layer pages { .a { color: var(--qb-fg) !important; } }",
+            "@layer pages { @keyframes spin { to { transform: rotate(1turn); } } }",
+            "@layer pages { .a { animation: spin 1s linear infinite; } }",
+            "@layer pages { .a { transition: all 0.3s ease; } }",
+            "@layer pages { .a { aspect-ratio: 1; } }",
+            "@layer pages { .a { object-fit: cover; } }",
+            "@layer pages { .error-seal { overflow: hidden; } }",
+        ];
+        foreach (var sample in seeded)
+            SheetBreaks(sample).Should().NotBeEmpty($"the scanner must flag: {sample}");
+    }
+
+    [Fact]
+    public void ErrorScripts_BuildNoMarkupFromStrings()
+    {
+        foreach (var path in ErrorScripts)
+            ScriptBreaks(ReadRepoFile(path)).Should().BeEmpty(
+                $"{path} toggles properties only: no markup from strings and no code or look wired through an attribute");
+    }
+
+    [Fact]
+    public void ScriptScanner_FlagsEverySeededBreakAndAllowsPropertyToggles()
+    {
+        string[] seeded =
+        [
+            "link.innerHTML = label;",
+            "link.outerHTML = html;",
+            "row.insertAdjacentHTML('beforeend', html);",
+            "document.write(html);",
+            "range.createContextualFragment(html);",
+            "link.setAttribute('onclick', 'history.back()');",
+            "link.setAttribute(\"style\", \"display:none\");",
+            "link.onclick = function () {};",
+            "link.style.cssText = 'display:none';",
+            "eval(code);",
+            "new Function('return 1')();",
+        ];
+        foreach (var sample in seeded)
+            ScriptBreaks(sample).Should().NotBeEmpty($"the scanner must flag: {sample}");
+
+        ScriptBreaks("// never set link.innerHTML here\nlink.hidden = false;\nlink.addEventListener('click', go);\n" +
+                     "if (link.onclick === null) { link.textContent = 'Go back'; }")
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ErrorViewsAndLayouts_CarryNoInlineCode()
+    {
+        foreach (var path in ErrorViews.Concat(ErrorLayouts))
+            InlineCodeBreaks(ReadRepoFile(path)).Should().BeEmpty(
+                $"{path} styles with classes and scripts with files under the content security policy");
+    }
+
+    [Fact]
+    public void InlineCodeScanner_FlagsEverySeededBreakAndAllowsFilesAndComments()
+    {
+        string[] seeded =
+        [
+            "<div style=\"color: red\"></div>",
+            "<style>.a { color: red; }</style>",
+            "<script>history.back();</script>",
+            "<a href=\"/\" onclick=\"history.back()\">Go back</a>",
+            "<div class=\"error-seal overflow-hidden\"></div>",
+        ];
+        foreach (var sample in seeded)
+            InlineCodeBreaks(sample).Should().NotBeEmpty($"the scanner must flag: {sample}");
+
+        InlineCodeBreaks("@* no style=\"\" or <script> here *@\n<script src=\"~/js/error-actions.js\" asp-append-version=\"true\"></script>\n" +
+                         "<a class=\"btn btn-secondary\" data-history-back hidden>Go back</a>")
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ErrorLayouts_ReadNothingAndRenderNoToast()
+    {
+        foreach (var path in ErrorLayouts)
+            LayoutReadBreaks(ReadRepoFile(path)).Should().BeEmpty(
+                $"{path} must render even when every service it could read has failed");
+    }
+
+    [Fact]
+    public void LayoutReadScanner_FlagsEverySeededReadAndAllowsTheFooterPartial()
+    {
+        string[] seeded =
+        [
+            "@inject IGroupService Groups",
+            "@{ var users = Context.RequestServices.GetService(typeof(IUserService)); }",
+            "<partial name=\"_Toasts\" />",
+            "<script src=\"~/lib/bootstrap-5.3.8/js/bootstrap.bundle.min.js\"></script>",
+            "@await Component.InvokeAsync(\"BoardMenu\")",
+        ];
+        foreach (var sample in seeded)
+            LayoutReadBreaks(sample).Should().NotBeEmpty($"the scanner must flag: {sample}");
+
+        LayoutReadBreaks("@* no _Toasts here *@\n<partial name=\"_Footer\" />\n<script src=\"~/js/site.js\" asp-append-version=\"true\"></script>")
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DesktopErrorLayout_LinksFoundationInCascadeOrder()
+    {
+        DesktopCascadeBreaks(ReadRepoFile(DesktopErrorLayout)).Should().BeEmpty(
+            "the desktop error layout links the foundation in order, no legacy and no phone sheet, then the page's Styles");
+    }
+
+    [Fact]
+    public void CascadeScanner_FlagsOrderLegacyPhoneAndLateStylesAndAllowsTheFoundation()
+    {
+        static string Link(string name) => $"<link rel=\"stylesheet\" href=\"~/css/{name}.css\" asp-append-version=\"true\" />\n";
+        const string styles = "@await RenderSectionAsync(\"Styles\", required: false)\n";
+        var foundation = string.Concat(FoundationInOrder.Select(Link));
+
+        DesktopCascadeBreaks(foundation + styles).Should().BeEmpty();
+        DesktopCascadeBreaks(Link("app") + Link("base") + Link("tokens") + Link("components") + Link("shell") + styles)
+            .Should().NotBeEmpty("tokens must come before base");
+        DesktopCascadeBreaks(foundation + Link("legacy-pages") + styles).Should().NotBeEmpty("no legacy sheet");
+        DesktopCascadeBreaks(foundation + Link("shell.mobile") + styles).Should().NotBeEmpty("no phone sheet");
+        DesktopCascadeBreaks(styles + foundation).Should().NotBeEmpty("Styles renders after the last link");
+        DesktopCascadeBreaks(foundation).Should().NotBeEmpty("the Styles section must be rendered");
+    }
+
+    [Fact]
+    public void ErrorView_LinksItsSheetInStylesAndItsScriptInScripts()
+    {
+        var view = StripRazorAndHtmlComments(ReadRepoFile(ErrorViews[0]));
+
+        Regex.Match(view, @"@section\s+Styles\s*\{[^}]*href=""~/css/error\.css""[^}]*asp-append-version=""true""[^}]*\}")
+            .Success.Should().BeTrue("the page sheet is linked from the Styles section");
+        Regex.Match(view, @"@section\s+Scripts\s*\{[^}]*src=""~/js/error-actions\.js""[^}]*asp-append-version=""true""[^}]*\}")
+            .Success.Should().BeTrue("the page script is loaded from the Scripts section");
     }
 
     private static int BlockEnd(string text, int openBrace)
