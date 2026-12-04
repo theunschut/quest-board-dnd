@@ -1,10 +1,12 @@
 @using QuestBoard.Service.ViewModels.EventViewModels
 @model EventOverviewRowViewModel
 @*
-    All three figures always render, on both the desktop grid and the mobile card list. The
-    headline is the total that includes unconfirmed defaults and is the figure that can
-    mislead, so the confirmed subset sits next to it and never disappears; Maybe is shown
-    separately and is never folded into Yes.
+    The headline, confirmed and Maybe figures always render, on both the desktop grid and the mobile card
+    list. The headline is the total that includes unconfirmed defaults and is the figure that can mislead,
+    so the confirmed subset sits next to it and never disappears; Maybe is shown separately and is never
+    folded into Yes. On an event that allows spectators a fourth figure, how many will watch, renders on
+    its own line after Maybe, even at zero; on any other event it is absent, even when a retained
+    spectator exists. It is never part of the headline and never added to Yes or Maybe.
 *@
 <div class="avail-count-summary">
     <span class="avail-count-headline">
@@ -13,4 +15,8 @@
     <span class="avail-count-detail">
         (@Model.ConfirmedYesCount confirmed) &middot; @Model.MaybeCount Maybe
     </span>
+    @if (Model.AllowSpectators)
+    {
+        <span class="avail-count-detail avail-count-spectating"><i class="fas fa-eye me-1" aria-hidden="true"></i>@Model.SpectatorCount Spectating</span>
+    }
 </div>

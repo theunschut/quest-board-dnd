@@ -53,6 +53,12 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
 
     private const string SpectatorLegendLabel = "Watching only";
 
+    // The Spectating figure in a count summary: its own element with the eye icon, the number and the word, and no
+    // leading separator. Whitespace-tolerant for the same reason as the badge above.
+    private static readonly Regex SpectatingFigure = new(
+        @"<span\s+class=""avail-count-detail\s+avail-count-spectating""\s*>\s*<i\s+class=""fas\s+fa-eye\s+me-1""\s+aria-hidden=""true""\s*></i>\s*(?<n>\d+)\s+Spectating\s*</span>",
+        RegexOptions.Compiled);
+
     // Seeds many events in a single context and one SaveChangesAsync, since seeding a
     // hundred-plus events one context at a time is slow enough to matter for a clamp test.
     private async Task SeedEventsAsync(string titlePrefix, int count)
@@ -591,5 +597,57 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
         // The retained answer is a Spectator cell, and because a displayed row holds one the legend explains it.
         SpectatorBadge.Matches(html).Count.Should().Be(2);
         Regex.Matches(html, SpectatorLegendLabel).Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Index_AllowingEvent_ShowsSpectatingFigure()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Spectating Figure Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var yesId = await SeedMemberAsync("evtoverview_sf_yes", "Figure Yes Member");
+        var maybeId = await SeedMemberAsync("evtoverview_sf_maybe", "Figure Maybe Member");
+        var spectatorId = await SeedMemberAsync("evtoverview_sf_spec", "Figure Spectator Member");
+        await SeedSignupAsync(eventId, yesId, VoteType.Yes, confirmed: true);
+        await SeedSignupAsync(eventId, maybeId, VoteType.Maybe, confirmed: true);
+        await SeedSignupAsync(eventId, spectatorId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_sf_viewer", "evtoverview_sf_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var figures = SpectatingFigure.Matches(html);
+        figures.Count.Should().Be(1);
+        figures[0].Groups["n"].Value.Should().Be("1");
+        figures[0].Value.Should().NotContain("&middot;").And.NotContain("\u00b7");
+        // The attending figures are the ones the same event shows without a spectator: the Spectator is neither a Yes
+        // nor a Maybe.
+        html.Should().Contain("<strong>1</strong> Yes");
+        html.Should().Contain("(1 confirmed)");
+        html.Should().Contain("1 Maybe");
+    }
+
+    [Fact]
+    public async Task Index_AllowingEventWithNoSpectators_ShowsZeroSpectating()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Zero Spectating Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var memberId = await SeedMemberAsync("evtoverview_zero_yes", "Zero Figure Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Yes, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_zero_viewer", "evtoverview_zero_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        var figures = SpectatingFigure.Matches(html);
+        figures.Count.Should().Be(1);
+        figures[0].Groups["n"].Value.Should().Be("0");
+        html.Should().Contain("<strong>1</strong> Yes");
     }
 }
