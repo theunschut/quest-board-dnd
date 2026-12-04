@@ -11,7 +11,9 @@ function antiforgeryToken() {
 }
 
 // Both requests answer with the page's own result: a reload on success, otherwise the server's
-// sentence in an alert, and a generic sentence when the request itself could not be made.
+// sentence in an alert for a refusal (a 4xx), and a generic sentence when the server failed or the
+// request itself could not be made. A server failure answers with a whole error page, which is
+// never shown in an alert.
 function submitAnswer(url, method, fields, failedPrefix, errorMessage) {
     const formData = new FormData();
     formData.append('__RequestVerificationToken', antiforgeryToken());
@@ -23,10 +25,12 @@ function submitAnswer(url, method, fields, failedPrefix, errorMessage) {
         .then(function (res) {
             if (res.ok) {
                 location.reload();
-            } else {
-                res.text().then(function (text) {
+            } else if (res.status >= 400 && res.status < 500) {
+                return res.text().then(function (text) {
                     alert(failedPrefix + text);
                 });
+            } else {
+                alert(failedPrefix + 'the server could not complete the request. Please try again.');
             }
         })
         .catch(function () {

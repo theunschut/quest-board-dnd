@@ -337,6 +337,23 @@ public class EventSpectatorGuardTests
     }
 
     [Fact]
+    public void AnswerScript_ShowsTheResponseBodyOnlyForAClientError()
+    {
+        // A server error answers with a whole error page, which must never be pasted into an
+        // alert; only a 4xx carries the one-sentence refusal the controller wrote for the member.
+        var script = ReadRepoFile("QuestBoard.Service/wwwroot/js/event-details.js");
+
+        var bodyRead = script.IndexOf("res.text()", StringComparison.Ordinal);
+        bodyRead.Should().BeGreaterThan(0, "the refusal sentence is read from the response body");
+        script.IndexOf("res.text()", bodyRead + 1, StringComparison.Ordinal)
+            .Should().Be(-1, "the body is read in exactly one place");
+
+        var statusCheck = Regex.Match(script, @"res\.status\s*>=\s*400\s*&&\s*res\.status\s*<\s*500");
+        statusCheck.Success.Should().BeTrue("the body is only shown for a 4xx response");
+        statusCheck.Index.Should().BeLessThan(bodyRead, "the status check must come before the body is read");
+    }
+
+    [Fact]
     public void Scanners_FlagWhatTheyForbidAndAllowWhatTheyPermit()
     {
         // Without a known-bad sample the guards above would pass whether or not a scanner worked,

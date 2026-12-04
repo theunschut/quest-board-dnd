@@ -1,5 +1,9 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using QuestBoard.Domain.Enums;
+using QuestBoard.Domain.Interfaces;
+using QuestBoard.Domain.Models;
 using QuestBoard.IntegrationTests.Helpers;
 using System.Net;
 
@@ -169,6 +173,69 @@ public class EventSpectatorAnswerTests(WebApplicationFactoryBase factory)
         var comingBack = await PostAnswerAsync(memberClient, eventId, "3");
         comingBack.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await GetSignupAsync(eventId, member.Id))!.Availability.Should().Be(2);
+    }
+
+    // Builds a host whose answer service switches the option off in the database just before it
+    // runs the real write, which is the moment the controller's own check cannot see. The real
+    // repository then refuses the answer exactly as it would after a concurrent edit.
+    private Task<(HttpClient client, UserEntity user)> CreateSwitchOffRaceClientAsync(string userName)
+    {
+        var variantFactory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                var descriptor = services.Single(d => d.ServiceType == typeof(IEventSignupService));
+                services.Remove(descriptor);
+                services.AddScoped<IEventSignupService>(sp =>
+                {
+                    var real = (IEventSignupService)ActivatorUtilities.CreateInstance(sp, descriptor.ImplementationType!);
+                    return new SwitchOffBeforeWriteEventSignupService(real, factory);
+                });
+            });
+        });
+
+        return AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            variantFactory, userName, userName + "@example.com");
+    }
+
+    [Fact]
+    public async Task Spectate_OptionSwitchedOffAfterTheCheck_IsRefusedWithTheSameSentenceAndWritesNoRow()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync("Switched Off Mid Request Evening", allowSpectators: true);
+        var (client, member) = await CreateSwitchOffRaceClientAsync("spectate_race_member");
+
+        var response = await PostAnswerAsync(client, eventId, "3");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Be(RefusalSentence);
+        (await GetEventAsync(eventId)).AllowSpectators.Should().BeFalse();
+        (await GetSignupAsync(eventId, member.Id)).Should().BeNull();
+    }
+
+    private sealed class SwitchOffBeforeWriteEventSignupService(IEventSignupService inner, WebApplicationFactoryBase factory)
+        : IEventSignupService
+    {
+        public async Task SetAvailabilityAsync(int eventId, int userId, VoteType availability, CancellationToken token = default)
+        {
+            await using (var ctx = factory.Database.CreateContext())
+            {
+                var existing = await ctx.Events.IgnoreQueryFilters().SingleAsync(e => e.Id == eventId, token);
+                existing.AllowSpectators = false;
+                await ctx.SaveChangesAsync(token);
+            }
+
+            await inner.SetAvailabilityAsync(eventId, userId, availability, token);
+        }
+
+        public Task<bool> WithdrawAsync(int eventId, int userId, CancellationToken token = default) => inner.WithdrawAsync(eventId, userId, token);
+        public Task<IList<EventSignup>> GetRosterForEventAsync(int eventId, CancellationToken token = default) => inner.GetRosterForEventAsync(eventId, token);
+        public Task AddAsync(EventSignup model, CancellationToken token = default) => inner.AddAsync(model, token);
+        public Task<bool> ExistsAsync(int id, CancellationToken token = default) => inner.ExistsAsync(id, token);
+        public Task<IList<EventSignup>> GetAllAsync(CancellationToken token = default) => inner.GetAllAsync(token);
+        public Task<EventSignup?> GetByIdAsync(int id, CancellationToken token = default) => inner.GetByIdAsync(id, token);
+        public Task RemoveAsync(EventSignup model, CancellationToken token = default) => inner.RemoveAsync(model, token);
+        public Task UpdateAsync(EventSignup model, CancellationToken token = default) => inner.UpdateAsync(model, token);
     }
 
     [Fact]

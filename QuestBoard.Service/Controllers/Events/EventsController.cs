@@ -496,6 +496,9 @@ public class EventsController(
     private bool EventIsOnActiveBoard(Event candidate) =>
         activeGroupContext.ActiveGroupId is { } groupId && candidate.GroupId == groupId;
 
+    private const string SpectatingRefusedMessage =
+        "Spectating is not allowed for this event any more. Choose Yes, Maybe or No instead.";
+
     // A player changes their own answer and nobody else's, on either board type, with no
     // Dungeon Master override -- the acting user comes only from currentUser.Id and there is
     // deliberately no user id, member id or signup id parameter on this action.
@@ -539,10 +542,19 @@ public class EventsController(
         // stays untouched until they choose another one and they cannot come back to it.
         if (availability == VoteType.Spectator && !existingEvent.AllowSpectators)
         {
-            return BadRequest("Spectating is not allowed for this event any more. Choose Yes, Maybe or No instead.");
+            return BadRequest(SpectatingRefusedMessage);
         }
 
-        await eventSignupService.SetAvailabilityAsync(id, currentUser.Id, availability, token);
+        try
+        {
+            await eventSignupService.SetAvailabilityAsync(id, currentUser.Id, availability, token);
+        }
+        catch (InvalidOperationException) when (availability == VoteType.Spectator)
+        {
+            // The option was switched off between the check above and the write, which the
+            // repository re-checks; answer exactly as the check above would have.
+            return BadRequest(SpectatingRefusedMessage);
+        }
 
         return Ok();
     }
