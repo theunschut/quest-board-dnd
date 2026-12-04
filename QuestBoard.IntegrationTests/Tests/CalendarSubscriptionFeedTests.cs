@@ -51,7 +51,7 @@ public class CalendarSubscriptionFeedTests(WebApplicationFactoryBase factory)
 
     // Seeds one event on the named board and returns its id. cancelledAt matches
     // EventEntity.CancelledAt's own meaning -- null is live, a value is a tombstone.
-    private async Task<int> SeedEventAsync(int groupId, string title, DateOnly date, TimeOnly? startTime = null, DateTime? cancelledAt = null)
+    private async Task<int> SeedEventAsync(int groupId, string title, DateOnly date, TimeOnly? startTime = null, DateTime? cancelledAt = null, bool allowSpectators = false)
     {
         await using var ctx = factory.Database.CreateContext();
         var newEvent = new EventEntity
@@ -61,6 +61,7 @@ public class CalendarSubscriptionFeedTests(WebApplicationFactoryBase factory)
             Date = date,
             StartTime = startTime,
             CancelledAt = cancelledAt,
+            AllowSpectators = allowSpectators,
             CreatedAt = DateTime.UtcNow
         };
         ctx.Events.Add(newEvent);
@@ -696,6 +697,33 @@ public class CalendarSubscriptionFeedTests(WebApplicationFactoryBase factory)
 
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         body.Should().Contain("SUMMARY:[Maybe Suite Board] Maybe Suite Session (maybe)\r\n");
+    }
+
+    [Fact]
+    public async Task Feed_MarksASpectatorAnswer()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        factory.TestGroupContext.ActiveGroupId = 1;
+
+        var user = await AuthenticationHelper.CreateTestUserAsync(
+            factory.Services, "calfeed_spectator", "calfeed_spectator@example.com", name: "Calendar Feed Spectator User");
+
+        await SeedBoardAsync(2, "Spectator Suite Board");
+        await SeedMembershipAsync(user.Id, 2);
+
+        var eventId = await SeedEventAsync(
+            2, "Spectator Suite Session", DateOnly.FromDateTime(DateTime.Today).AddDays(1), allowSpectators: true);
+        await SeedSignupAsync(eventId, user.Id, VoteType.Spectator);
+
+        var subscription = await MintSubscriptionAsync(user.Id);
+        factory.TestGroupContext.ActiveGroupId = null;
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync(
+            $"/feeds/calendar/{subscription.Token}.ics", TestContext.Current.CancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        body.Should().Contain("SUMMARY:[Spectator Suite Board] Spectator Suite Session (spectating)\r\n");
     }
 
     [Fact]
