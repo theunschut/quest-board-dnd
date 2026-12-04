@@ -38,7 +38,7 @@ public class EventDetailsAvailabilityRenderTests(WebApplicationFactoryBase facto
         @"<button\b[^>]*\bdata-answer=""(?<value>\d+)""[^>]*>",
         RegexOptions.Compiled);
 
-    private async Task<int> SeedEventAsync(string title = "Council Session", bool allowSpectators = false)
+    private async Task<int> SeedEventAsync(string title = "Council Session", bool allowSpectators = false, bool cancelled = false)
     {
         await using var ctx = factory.Database.CreateContext();
         var eventEntity = new EventEntity
@@ -47,7 +47,8 @@ public class EventDetailsAvailabilityRenderTests(WebApplicationFactoryBase facto
             GroupId = 1,
             Date = DateOnly.FromDateTime(DateTime.Today),
             CreatedAt = DateTime.UtcNow,
-            AllowSpectators = allowSpectators
+            AllowSpectators = allowSpectators,
+            CancelledAt = cancelled ? DateTime.UtcNow : null
         };
         ctx.Events.Add(eventEntity);
         await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -340,5 +341,197 @@ public class EventDetailsAvailabilityRenderTests(WebApplicationFactoryBase facto
         AnswerGroupClasses(body).Should().Be("d-flex flex-wrap flex-grow-1 flex-md-grow-0 gap-2");
         body.Should().NotContain("answer-buttons");
         body.Should().NotContain("Spectate");
+    }
+
+    private const string RetainedSpectatorLine =
+        "Spectating is no longer offered for this event. You can keep this answer or change it.";
+
+    private static readonly Regex SpectatorsList = new(
+        @"<ul[^>]*aria-labelledby=""event-spectators-label""[^>]*>(?<inner>.*?)</ul>",
+        RegexOptions.Singleline | RegexOptions.Compiled);
+
+    private async Task<(HttpClient client, UserEntity user)> CreateAnsweredMemberAsync(
+        int eventId, string key, string name, VoteType availability)
+    {
+        var created = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, key, key + "@example.com", name: name);
+        await SeedSignupAsync(eventId, created.user.Id, availability);
+        return created;
+    }
+
+    // The part of the page between the first table's opening tag and its closing tag.
+    private static string TableSection(string body)
+    {
+        var start = body.IndexOf("<table", StringComparison.Ordinal);
+        start.Should().BeGreaterThanOrEqualTo(0, "the players table is rendered");
+        return body[start..(body.IndexOf("</table>", start, StringComparison.Ordinal) + 8)];
+    }
+
+    [Fact]
+    public async Task Details_MixedRoster_ListsSpectatorsApartFromPlayers()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(allowSpectators: true);
+        var (viewer, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtavail_mixed_viewer", "evtavail_mixed_viewer@example.com");
+        await CreateAnsweredMemberAsync(eventId, "evtavail_mixed_yes", "Mixed Yes Player", VoteType.Yes);
+        await CreateAnsweredMemberAsync(eventId, "evtavail_mixed_maybe", "Mixed Maybe Player", VoteType.Maybe);
+        await CreateAnsweredMemberAsync(eventId, "evtavail_mixed_no", "Mixed No Player", VoteType.No);
+        await CreateAnsweredMemberAsync(eventId, "evtavail_mixed_watch", "Mixed Watching Person", VoteType.Spectator);
+
+        var body = await GetDetailsAsync(viewer, eventId);
+
+        var table = TableSection(body);
+        table.Should().Contain("Mixed Yes Player").And.Contain("Mixed Maybe Player").And.Contain("Mixed No Player");
+        table.Should().NotContain("Mixed Watching Person", "a spectator is listed apart from the players");
+        body.IndexOf("Mixed Watching Person", StringComparison.Ordinal)
+            .Should().BeGreaterThan(body.IndexOf("</table>", StringComparison.Ordinal));
+        body.Should().Contain("id=\"event-spectators-label\"");
+        Regex.IsMatch(body, @"<strong><i class=""fas fa-eye me-1"" aria-hidden=""true""></i>Spectators \(1\):</strong>").Should().BeTrue();
+        var list = SpectatorsList.Match(body);
+        list.Success.Should().BeTrue("the names sit in a list labelled by the spectators label");
+        list.Groups["inner"].Value.Should().Contain("Mixed Watching Person").And.NotContain("badge");
+        SpectatorBadge.IsMatch(table).Should().BeFalse("no row of the players table carries the Spectator badge");
+    }
+
+    [Fact]
+    public async Task Details_AllowingEventNobodyAnswered_ShowsTheEmptySpectatorsBlock()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(allowSpectators: true);
+        var cancelledId = await SeedEventAsync("Called Off Session", allowSpectators: true, cancelled: true);
+        var (viewer, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtavail_empty_viewer", "evtavail_empty_viewer@example.com");
+
+        var body = await GetDetailsAsync(viewer, eventId);
+
+        body.Should().Contain("Nobody has answered yet -- be the first.");
+        body.Should().Contain("Spectators (0):");
+        body.Should().Contain("No spectators yet. Choose Spectate to watch this game.");
+        body.Should().NotContain("<table");
+
+        var cancelled = await GetDetailsAsync(viewer, cancelledId);
+        cancelled.Should().Contain("Spectators (0):").And.Contain("No spectators yet.");
+        cancelled.Should().NotContain("Choose Spectate", "a cancelled session offers no Spectate button to point at");
+    }
+
+    [Fact]
+    public async Task Details_AllowingEventPlayersOnly_OffersTheSpectatorHintOnlyToSomeoneWhoCanSpectate()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(allowSpectators: true);
+        var (player, _) = await CreateAnsweredMemberAsync(eventId, "evtavail_hint_player", "Hint Player", VoteType.Yes);
+        var (watcher, _) = await CreateAnsweredMemberAsync(eventId, "evtavail_hint_watcher", "Hint Watcher", VoteType.Spectator);
+
+        (await GetDetailsAsync(player, eventId)).Should().Contain("Spectators (1):");
+
+        // The watcher is a spectator, so the block lists them and there is no empty line to explain.
+        var watcherBody = await GetDetailsAsync(watcher, eventId);
+        watcherBody.Should().NotContain("No spectators yet.");
+        SpectatorBadge.IsMatch(watcherBody).Should().BeTrue();
+
+        // Remove the spectator: the player now sees the empty line with the way forward.
+        await using (var ctx = factory.Database.CreateContext())
+        {
+            var row = ctx.Set<EventSignupEntity>().Single(x => x.EventId == eventId && x.Availability == (int)VoteType.Spectator);
+            row.Availability = (int)VoteType.No;
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        (await GetDetailsAsync(player, eventId)).Should().Contain("No spectators yet. Choose Spectate to watch this game.");
+    }
+
+    [Fact]
+    public async Task Details_OnlySpectators_ShowsNoPlayerTableAndSaysSo()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(allowSpectators: true);
+        var (viewer, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtavail_only_viewer", "evtavail_only_viewer@example.com");
+        await CreateAnsweredMemberAsync(eventId, "evtavail_only_watch", "Only Watching Person", VoteType.Spectator);
+
+        var body = await GetDetailsAsync(viewer, eventId);
+
+        body.Should().NotContain("<table");
+        body.Should().Contain("No players have answered yet.");
+        body.Should().NotContain("Nobody has answered yet");
+        SpectatorsList.Match(body).Groups["inner"].Value.Should().Contain("Only Watching Person");
+    }
+
+    [Fact]
+    public async Task Details_OptionSwitchedOff_RetainedSpectatorKeepsBadgeAndListing()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync();
+        var (client, _) = await CreateAnsweredMemberAsync(eventId, "evtavail_kept_watch", "Kept Watching Person", VoteType.Spectator);
+
+        var body = await GetDetailsAsync(client, eventId);
+
+        SpectatorBadge.IsMatch(body).Should().BeTrue("the member's answer is still shown as the Spectator badge");
+        AnswerButton.Matches(body).Select(m => m.Groups["value"].Value).Should().Equal("2", "1", "0");
+        body.Should().Contain(RetainedSpectatorLine);
+        body.Should().Contain("Spectators (1):");
+        SpectatorsList.Match(body).Groups["inner"].Value.Should().Contain("Kept Watching Person");
+        body.Should().NotContain("No spectators yet.");
+    }
+
+    [Fact]
+    public async Task Details_EventNotAllowingSpectators_HasNoSpectatorsBlock()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync();
+        var (viewer, _) = await CreateAnsweredMemberAsync(eventId, "evtavail_plain_yes", "Plain Yes Player", VoteType.Yes);
+
+        var body = await GetDetailsAsync(viewer, eventId);
+
+        body.Should().NotContain("event-spectators-label");
+        body.Should().NotContain("Spectators (");
+        body.Should().NotContain("No players have answered yet.");
+        body.Should().NotContain(RetainedSpectatorLine);
+        body.Should().Contain("Plain Yes Player");
+
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var emptyId = await SeedEventAsync("Quiet Evening");
+        var (other, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtavail_plain_viewer", "evtavail_plain_viewer@example.com");
+
+        var empty = await GetDetailsAsync(other, emptyId);
+        empty.Should().Contain("Nobody has answered yet -- be the first.");
+        empty.Should().NotContain("Spectators (");
+    }
+
+    [Fact]
+    public async Task Details_CancelledOccurrence_KeepsTheSpectatorRecordWithoutControls()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(allowSpectators: true, cancelled: true);
+        var (client, _) = await CreateAnsweredMemberAsync(eventId, "evtavail_cancel_watch", "Cancelled Watching Person", VoteType.Spectator);
+
+        var body = await GetDetailsAsync(client, eventId);
+
+        AnswerButton.Matches(body).Should().BeEmpty("a cancelled session has nothing left to answer");
+        SpectatorBadge.IsMatch(body).Should().BeTrue("the answer given stays visible as the record");
+        SpectatorsList.Match(body).Groups["inner"].Value.Should().Contain("Cancelled Watching Person");
+        body.Should().NotContain(RetainedSpectatorLine);
+    }
+
+    [Fact]
+    public async Task Details_TwelveSpectators_AreListedInNameOrder()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(allowSpectators: true);
+        var (viewer, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtavail_twelve_viewer", "evtavail_twelve_viewer@example.com");
+        for (var i = 12; i >= 1; i--)
+        {
+            await CreateAnsweredMemberAsync(eventId, $"evtavail_twelve_{i:00}", $"Crowd Watcher {i:00}", VoteType.Spectator);
+        }
+
+        var body = await GetDetailsAsync(viewer, eventId);
+
+        body.Should().Contain("Spectators (12):");
+        var names = Regex.Matches(SpectatorsList.Match(body).Groups["inner"].Value, @"<li[^>]*>\s*(?<name>[^<]+?)\s*</li>")
+            .Select(m => m.Groups["name"].Value).ToList();
+        names.Should().Equal(Enumerable.Range(1, 12).Select(i => $"Crowd Watcher {i:00}"));
     }
 }
