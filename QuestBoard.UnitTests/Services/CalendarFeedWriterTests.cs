@@ -507,6 +507,32 @@ public class CalendarFeedWriterTests
     }
 
     [Fact]
+    public void Write_SpectatorAnswer_AppendsSpectatingSuffix()
+    {
+        var entry = MakeEntry(new DateOnly(2026, 9, 20), new TimeOnly(19, 0), availability: VoteType.Spectator);
+
+        var body = Writer.Write([entry], "My Calendar", AmsterdamZone);
+
+        var summary = ExtractFoldedProperty(body, "SUMMARY:")["SUMMARY:".Length..];
+        UnescapeText(summary).Should().Be("[The Last Bastion] Session 12 (spectating)");
+    }
+
+    [Fact]
+    public void Write_SpectatorAnswer_DiffersFromAYesEntryOnlyInTheSummary()
+    {
+        var yesEntry = MakeEntry(new DateOnly(2026, 9, 20), new TimeOnly(19, 0), availability: VoteType.Yes, sequence: 4);
+        var spectatorEntry = MakeEntry(new DateOnly(2026, 9, 20), new TimeOnly(19, 0), availability: VoteType.Spectator, sequence: 4);
+
+        var yesLines = Writer.Write([yesEntry], "My Calendar", AmsterdamZone).Replace("\r\n ", string.Empty).Split("\r\n");
+        var spectatorLines = Writer.Write([spectatorEntry], "My Calendar", AmsterdamZone).Replace("\r\n ", string.Empty).Split("\r\n");
+
+        spectatorLines.Length.Should().Be(yesLines.Length);
+        var differing = Enumerable.Range(0, yesLines.Length).Where(i => yesLines[i] != spectatorLines[i]).ToList();
+        differing.Should().ContainSingle();
+        yesLines[differing[0]].Should().StartWith("SUMMARY:");
+    }
+
+    [Fact]
     public void Write_Summary_OpensWithBoardNameBracket()
     {
         var entry = MakeEntry(new DateOnly(2026, 9, 20), new TimeOnly(19, 0));

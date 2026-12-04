@@ -41,7 +41,7 @@ public class CalendarFeedEventRevisionTests(WebApplicationFactoryBase factory)
 
     private async Task<int> SeedEventAsync(
         string title, DateOnly date, TimeOnly? startTime, int? seriesId = null, int? slotIndex = null,
-        string? description = null)
+        string? description = null, bool allowSpectators = false)
     {
         await using var ctx = factory.Database.CreateContext();
         var entity = new EventEntity
@@ -53,6 +53,7 @@ public class CalendarFeedEventRevisionTests(WebApplicationFactoryBase factory)
             StartTime = startTime,
             SeriesId = seriesId,
             SeriesSlotIndex = slotIndex,
+            AllowSpectators = allowSpectators,
             CreatedAt = SeedInstant
         };
         ctx.Events.Add(entity);
@@ -528,6 +529,47 @@ public class CalendarFeedEventRevisionTests(WebApplicationFactoryBase factory)
 
         var noB = await FetchAsync(readerB.Token);
         noB.Body.Should().Be(firstB.Body);
+    }
+
+    [Fact]
+    public async Task Feed_ReaderSpectates_MovesOnlyThatReadersStampAndNeverTheSequence()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        factory.TestGroupContext.ActiveGroupId = 1;
+
+        var readerA = await CreateReaderAsync("rev_spectate_a");
+        var readerB = await CreateReaderAsync("rev_spectate_b");
+
+        var eventId = await SeedEventAsync(
+            "Shared Spectate Session", BaseDate(), new TimeOnly(19, 0), allowSpectators: true);
+        await SeedSignupAsync(eventId, readerA.UserId, VoteType.Yes);
+        await SeedSignupAsync(eventId, readerB.UserId, VoteType.Yes);
+
+        var firstA = await FetchAsync(readerA.Token);
+        var firstB = await FetchAsync(readerB.Token);
+        var firstEntryA = RequireEntry(firstA.Body, eventId);
+        SequenceOf(firstEntryA).Should().Be(1);
+        StampOf(firstEntryA).Should().Be(SeedInstant);
+
+        // The event page's Spectate button posts the numeric value of the answer.
+        var beforeSpectate = UtcNowInWholeSeconds();
+        await PostAvailabilityAsync(readerA, eventId, "3");
+
+        var spectateA = await FetchAsync(readerA.Token);
+        var spectateEntryA = RequireEntry(spectateA.Body, eventId);
+        LineStartingWith(spectateEntryA, "UID:").Should().Be(LineStartingWith(firstEntryA, "UID:"));
+        LineStartingWith(spectateEntryA, "SUMMARY:").Should().EndWith(" (spectating)");
+        SequenceOf(spectateEntryA).Should().Be(1);
+        StampOf(spectateEntryA).Should().BeOnOrAfter(beforeSpectate);
+        spectateA.ETag.Should().NotBe(firstA.ETag);
+
+        // Reader B answered nothing, so B's document is untouched and B's earlier tag still
+        // matches.
+        var spectateB = await FetchAsync(readerB.Token);
+        spectateB.Body.Should().Be(firstB.Body);
+        spectateB.ETag.Should().Be(firstB.ETag);
+        var conditionalB = await FetchAsync(readerB.Token, ifNoneMatch: firstB.ETag);
+        conditionalB.Status.Should().Be(HttpStatusCode.NotModified);
     }
 
     [Fact]
