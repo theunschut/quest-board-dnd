@@ -421,6 +421,94 @@ public class EventsControllerIntegrationTests(WebApplicationFactoryBase factory)
         stored.AllowSpectators.Should().BeTrue();
     }
 
+    // An unticked box still posts the hidden companion, so the stored option must read off.
+    [Fact]
+    public async Task Create_OneOff_WithTheBoxUnticked_LeavesTheOptionOff()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_off", "event_dm_spectators_off@example.com", roles: ["DungeonMaster"]);
+        const string title = "Players Only Evening";
+
+        var body = new List<KeyValuePair<string, string>>
+        {
+            new("Title", title),
+            new("Date", DateTime.Today.ToString("yyyy-MM-dd")),
+            new("AllowSpectators", "false")
+        };
+
+        var response = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(body),
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var stored = await GetEventAsync(await GetEventIdByTitleAsync(title));
+        stored.AllowSpectators.Should().BeFalse();
+    }
+
+    // A post that never mentions the option, such as one from a form that does not show it
+    // yet, must store the safe default rather than failing or turning it on.
+    [Fact]
+    public async Task Create_OneOff_WithoutTheField_LeavesTheOptionOff()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_absent", "event_dm_spectators_absent@example.com", roles: ["DungeonMaster"]);
+        const string title = "Option Not Posted Evening";
+
+        var body = new List<KeyValuePair<string, string>>
+        {
+            new("Title", title),
+            new("Date", DateTime.Today.ToString("yyyy-MM-dd"))
+        };
+
+        var response = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(body),
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var stored = await GetEventAsync(await GetEventIdByTitleAsync(title));
+        stored.AllowSpectators.Should().BeFalse();
+    }
+
+    // The option belongs to the event, never to the board: two events on the same board hold
+    // their own values.
+    [Fact]
+    public async Task Create_TwoEventsOnOneBoard_EachKeepsItsOwnOption()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_two", "event_dm_spectators_two@example.com", roles: ["DungeonMaster"]);
+        const string openTitle = "Open To Spectators Evening";
+        const string closedTitle = "Closed To Spectators Evening";
+        var today = DateTime.Today.ToString("yyyy-MM-dd");
+
+        var openBody = new List<KeyValuePair<string, string>>
+        {
+            new("Title", openTitle),
+            new("Date", today),
+            new("AllowSpectators", "true"),
+            new("AllowSpectators", "false")
+        };
+        var closedBody = new List<KeyValuePair<string, string>>
+        {
+            new("Title", closedTitle),
+            new("Date", today),
+            new("AllowSpectators", "false")
+        };
+
+        var openResponse = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(openBody),
+            TestContext.Current.CancellationToken);
+        var closedResponse = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(closedBody),
+            TestContext.Current.CancellationToken);
+
+        openResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        closedResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var open = await GetEventAsync(await GetEventIdByTitleAsync(openTitle));
+        var closed = await GetEventAsync(await GetEventIdByTitleAsync(closedTitle));
+        open.GroupId.Should().Be(closed.GroupId);
+        open.AllowSpectators.Should().BeTrue();
+        closed.AllowSpectators.Should().BeFalse();
+    }
+
     [Fact]
     public async Task SetAvailability_OneShot_NoExistingRow_CreatesRowForActingUser()
     {
