@@ -103,6 +103,31 @@ public class PlayerSignupRepositoryTests
     }
 
     [Fact]
+    public async Task ChangeVoteAsync_VoteOutsideYesMaybeNo_ThrowsAndStoresNothing()
+    {
+        // Arrange
+        await using var context = CreateContext(nameof(ChangeVoteAsync_VoteOutsideYesMaybeNo_ThrowsAndStoresNothing));
+        await SeedQuestAndUserAsync(context, questId: 1, playerId: 101);
+        context.Add(new ProposedDateEntity { Id = 5, QuestId = 1, Date = DateTime.UtcNow });
+        var signup = MakeSignupEntity(1, questId: 1, isSelected: false);
+        context.PlayerSignups.Add(signup);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var repository = new PlayerSignupRepository(context, CreateMapper());
+
+        // Act
+        var act = () => repository.ChangeVoteAsync(1, proposedDateId: 5, (VoteType)3, TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        context.ChangeTracker.Clear();
+        (await context.Set<PlayerDateVoteEntity>().CountAsync(dv => dv.PlayerSignupId == 1, TestContext.Current.CancellationToken))
+            .Should().Be(0);
+        (await context.PlayerSignups.FirstAsync(ps => ps.Id == 1, TestContext.Current.CancellationToken))
+            .LastVoteChangeTime.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ChangeVoteAsync_AnyVote_SetsLastVoteChangeTimeToRecentNonNullValue()
     {
         // Arrange

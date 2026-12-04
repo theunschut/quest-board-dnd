@@ -42,6 +42,11 @@ internal class PlayerSignupRepository(QuestBoardContext dbContext, IMapper mappe
     /// <inheritdoc/>
     public async Task<bool> ChangeVoteAsync(int playerSignupId, int proposedDateId, VoteType vote, CancellationToken cancellationToken = default)
     {
+        if (!vote.IsQuestVote())
+        {
+            throw new ArgumentOutOfRangeException(nameof(vote), "A quest date vote can only be Yes, Maybe or No.");
+        }
+
         var entity = await DbSet
             .Include(ps => ps.DateVotes)
             .FirstOrDefaultAsync(ps => ps.Id == playerSignupId, cancellationToken);

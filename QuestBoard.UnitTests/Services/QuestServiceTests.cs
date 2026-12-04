@@ -331,6 +331,18 @@ public class QuestServiceTests
         };
 
     [Fact]
+    public async Task ChangeVoteAsync_VoteOutsideYesMaybeNo_ThrowsBeforeTheRepositoryIsCalled()
+    {
+        // Act
+        var act = () => _sut.ChangeVoteAsync(1, 1, (VoteType)3, 100, TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        await _playerSignupRepository.DidNotReceive().ChangeVoteAsync(
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<VoteType>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ChangeVoteAsync_SelectedPlayerVotesNo_PromotesTopWaitlistedCandidate()
     {
         // Arrange: a seat just freed (voter's ChangeVoteAsync returns true), and a top waitlisted
