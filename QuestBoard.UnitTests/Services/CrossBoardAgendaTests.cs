@@ -262,6 +262,26 @@ public class CrossBoardAgendaTests
         agenda.Rows[0].MyCell.Should().Be(AvailabilityCellState.ConfirmedMaybe);
     }
 
+    [Fact]
+    public async Task CrossBoardAgenda_ViewerSpectates_MyCellAndRosterEntryAreSpectator()
+    {
+        // Arrange: the viewer and one other member both spectate.
+        var repository = Substitute.For<IEventRepository>();
+        var eventWithSignups = EventWith(1, groupId: 1,
+            Signup(1, "Alice", VoteType.Spectator, hasAnswered: true),
+            Signup(2, "Bob", VoteType.Spectator, hasAnswered: true));
+        repository.GetUpcomingAcrossGroupsWithSignupsAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<DateOnly>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([eventWithSignups]);
+        var service = CreateService(repository);
+
+        // Act
+        var agenda = await service.GetCrossBoardAgendaAsync([1], currentUserId: 1, take: 5, TestContext.Current.CancellationToken);
+
+        // Assert
+        agenda.Rows[0].MyCell.Should().Be(AvailabilityCellState.Spectator);
+        agenda.Rows[0].Roster.Single(entry => entry.UserId == 2).Cell.Should().Be(AvailabilityCellState.Spectator);
+    }
+
     // -------------------------------------------------------------------
     // Cell classification
     // -------------------------------------------------------------------

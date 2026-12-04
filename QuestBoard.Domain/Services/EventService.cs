@@ -175,8 +175,9 @@ internal class EventService(
 
     // EventSignup.HasAnswered is the only input to the confirmed/unconfirmed distinction. An
     // unanswered Yes is the one shape that renders differently from its answered counterpart;
-    // every other unanswered availability is a data shape that cannot arise from either write
-    // path, so it classifies the same as an answered row rather than inventing a sixth state.
+    // every other unanswered availability classifies the same as an answered row. Each answer
+    // is named explicitly so a spectator can never fall into the catch-all and read as a No;
+    // the catch-all covers only undefined stored values.
     private static AvailabilityCellState ClassifyCell(EventSignup signup)
     {
         if (!signup.HasAnswered && signup.Availability == VoteType.Yes)
@@ -188,6 +189,8 @@ internal class EventService(
         {
             VoteType.Yes => AvailabilityCellState.ConfirmedYes,
             VoteType.Maybe => AvailabilityCellState.ConfirmedMaybe,
+            VoteType.Spectator => AvailabilityCellState.Spectator,
+            VoteType.No => AvailabilityCellState.ConfirmedNo,
             _ => AvailabilityCellState.ConfirmedNo
         };
     }

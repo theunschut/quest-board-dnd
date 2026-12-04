@@ -10,7 +10,7 @@ using QuestBoard.Domain.Services;
 namespace QuestBoard.UnitTests.Services;
 
 // This class protects the whole aggregation contract the availability overview page is built
-// on: the member axis is a union of signup rows rather than a membership query, the five cell
+// on: the member axis is a union of signup rows rather than a membership query, the six cell
 // states classify strictly off the answered marker, the three per-row counts never fold into
 // each other, and HasMore never costs a second query.
 public class EventsOverviewAggregationTests
@@ -186,6 +186,56 @@ public class EventsOverviewAggregationTests
             AvailabilityCellState.ConfirmedYes,
             AvailabilityCellState.ConfirmedMaybe,
             AvailabilityCellState.ConfirmedNo);
+    }
+
+    // Every answer a member can give must be classified on purpose. A new VoteType member that
+    // falls into the classifier's catch-all would silently read as a No on the page.
+    private static readonly Dictionary<VoteType, AvailabilityCellState> ExpectedClassification = new()
+    {
+        [VoteType.Yes] = AvailabilityCellState.ConfirmedYes,
+        [VoteType.Maybe] = AvailabilityCellState.ConfirmedMaybe,
+        [VoteType.No] = AvailabilityCellState.ConfirmedNo,
+        [VoteType.Spectator] = AvailabilityCellState.Spectator
+    };
+
+    [Fact]
+    public async Task EventOverviewMapping_EveryAnswer_HasAnExplicitClassification()
+    {
+        // Arrange: one answered row per VoteType member.
+        ExpectedClassification.Keys.Should().BeEquivalentTo(
+            Enum.GetValues<VoteType>(),
+            "every VoteType member needs an explicit cell classification: add it to ClassifyCell and to this table");
+
+        var members = ExpectedClassification.Keys.ToList();
+        var signups = members
+            .Select((vote, index) => Signup(index + 1, $"Member {index + 1:00}", vote, hasAnswered: true))
+            .ToArray();
+        var repository = Substitute.For<IEventRepository>();
+        repository.GetUpcomingWithSignupsAsync(Arg.Any<DateOnly>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([EventWith(1, signups)]);
+        var service = CreateService(repository);
+
+        // Act
+        var overview = await service.GetAvailabilityOverviewAsync(10, TestContext.Current.CancellationToken);
+
+        // Assert: the axis is alphabetical, which matches the order the rows were built in.
+        overview.Rows[0].Cells.Should().Equal(members.Select(vote => ExpectedClassification[vote]));
+    }
+
+    [Fact]
+    public async Task EventOverviewMapping_UnansweredSpectator_ClassifiesAsSpectatorNotUnconfirmedYes()
+    {
+        // Arrange
+        var repository = Substitute.For<IEventRepository>();
+        repository.GetUpcomingWithSignupsAsync(Arg.Any<DateOnly>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([EventWith(1, Signup(1, "Alice", VoteType.Spectator, hasAnswered: false))]);
+        var service = CreateService(repository);
+
+        // Act
+        var overview = await service.GetAvailabilityOverviewAsync(10, TestContext.Current.CancellationToken);
+
+        // Assert
+        overview.Rows[0].Cells.Should().ContainSingle().Which.Should().Be(AvailabilityCellState.Spectator);
     }
 
     [Fact]
