@@ -101,6 +101,19 @@ None.
 
 None. The plan changed no repository file other than planning documents; the click-through wrote only to the fixture event through the real controls and restored it.
 
+## Post-sweep gap fix
+
+The Quiet Table regression found by the sweep (residual 1) is closed; it was fixed test-first as a small gap fix rather than a new plan.
+
+- **Cause and fix.** The 220px preferred attendance width applied on every board. The grid now takes a modifier class, `avail-grid--spectating`, only when a displayed row allows spectators (`EventOverviewViewModel.ShowsSpectatingFigure`, true exactly when the Spectating figure renders; a retained Spectator on a switched-off event does not count). The width rule moved under that modifier, so every other board keeps the original rule (min-width 170px, no width). The phone view needed nothing.
+- **Commits.** 486da9a4 `test(104-19): pin that a board without spectators keeps the attendance column width` (RED); 9941744a `fix(104-19): size the attendance column for the Spectating figure only where it shows`.
+- **Tests.** Two integration facts render `/Events` (no allowing event: no modifier; an allowing event: exactly one grid with the modifier) and a source guard pins that the 220px width is declared once, under the modifier's selector. The new modifier fact and the guard failed before the fix. UiFoundationLayerGuardTests, EventSpectatorGuardTests and EventsConversionGuardTests pass unchanged. Full run: unit 1862 passed; integration 3627 passed, 17 skipped, 0 failed (3624 before, plus the three new facts).
+- **Re-capture.** Board Availability rows ba-one-shot, ba-campaign, ba-arena and ba-quiet were captured again on 8360 at desktop 1440, 1024, 320 and phone 390 and replaced in `after/final/` (report.json merged, 86 records, 0 not 200); the superseded frames are in `after/final/superseded-attendance-width/`.
+  - `ba-quiet` against BEFORE: 0 differing content pixels at 1440, 1024, 320 and phone 390 (the only difference is one flickering navigation-bar pixel at 320).
+  - The allowing boards are unchanged: the new frames are identical to the superseded ones (one anti-aliased navigation-bar pixel on the Arena at 1024), and One-Shot at 1024 and 1440 is identical to the approved drawing m5-item9-b. The Spectating figure is on one line, inside its cell, with no horizontal overflow, on every allowing board at 1440 and 1024.
+  - `readability-compare.py --zero-contrast phase` with the exceptions file: 86 compared, 0 failing rows, 0 residual contrast failures.
+
+
 ## Self-Check: PASSED
 
 - `after/final/report.json`, `probes.json`, `clicks.json`, `pixel-diff.md`, `a11y.md`, `ba-counts.json` and `contrast-exceptions.json` exist in the phase review folder; `tools/clicks-104.mjs`, `tools/pixel-diff.py` and `tools/final-probes-104.mjs` exist.
