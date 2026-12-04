@@ -681,6 +681,50 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
     }
 
     [Fact]
+    public async Task Index_BoardWithoutAllowingEvent_GridKeepsItsPlainColumnWidth()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Plain Width Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: false);
+        var yesId = await SeedMemberAsync("evtoverview_pw_yes", "Plain Width Yes Member");
+        var retainedId = await SeedMemberAsync("evtoverview_pw_spec", "Plain Width Retained Member");
+        await SeedSignupAsync(eventId, yesId, VoteType.Yes, confirmed: true);
+        await SeedSignupAsync(eventId, retainedId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_pw_viewer", "evtoverview_pw_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // No displayed row shows the Spectating figure, not even a retained Spectator on a switched-off event, so
+        // the grid is drawn exactly as it was before spectators existed.
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        html.Should().Contain("avail-grid");
+        html.Should().NotContain("avail-grid--spectating");
+    }
+
+    [Fact]
+    public async Task Index_BoardWithAllowingEvent_GridCarriesTheSpectatingModifier()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        await SeedEventAsync(
+            "Wide Width Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        await SeedEventAsync(
+            "Narrow Width Session", DateOnly.FromDateTime(DateTime.Today.AddDays(2)), allowSpectators: false);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_ww_viewer", "evtoverview_ww_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Regex.Matches(html, @"<table\s+class=""[^""]*\bavail-grid\s+avail-grid--spectating\b[^""]*""").Count
+            .Should().Be(1);
+    }
+
+    [Fact]
     public async Task Index_MobileUserAgent_AllowingEvent_ShowsSpectatingFigure()
     {
         await TestDataHelper.ClearDatabaseAsync(factory.Services);

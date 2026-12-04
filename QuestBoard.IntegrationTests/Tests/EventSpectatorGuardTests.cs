@@ -314,6 +314,19 @@ public class EventSpectatorGuardTests
     }
 
     [Fact]
+    public void AttendanceColumnPreferredWidth_AppliesOnlyToAGridThatShowsTheSpectatingFigure()
+    {
+        var css = ReadRepoFile("QuestBoard.Service/wwwroot/css/events-overview.css");
+
+        // The wider column exists for the Spectating figure, so only the grid carrying the modifier may ask for it;
+        // a board without the figure keeps the column it always had.
+        var widthRules = Regex.Matches(css, @"([^{}]*)\{([^{}]*\bwidth:\s*220px[^{}]*)\}");
+        widthRules.Count.Should().Be(1, "the preferred attendance width is declared once");
+        widthRules[0].Groups[1].Value.Should().Contain(".avail-grid--spectating .avail-col-attendance");
+        css.Should().NotMatchRegex(@"\.avail-col-attendance\s*\{[^}]*\bwidth:\s*220px");
+    }
+
+    [Fact]
     public void FourButtonGroup_CarriesNoVendorFlexUtility()
     {
         var view = ReadRepoFile(EventDetailsView);
