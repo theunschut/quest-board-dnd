@@ -4,17 +4,17 @@ milestone: v9.0
 milestone_name: Rolling Improvements
 current_phase: 104
 current_phase_name: Spectator event signup
-status: executing
-stopped_at: Completed 104-19-PLAN.md
-last_updated: "2026-12-04T12:07:30.649Z"
+status: verifying
+stopped_at: Completed 104-20-PLAN.md
+last_updated: "2026-12-04T12:39:27.949Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 104 execution started
+last_activity_desc: Gate 2 approved; release hand-off v6.7.0
 progress:
   total_phases: 33
-  completed_phases: 28
+  completed_phases: 29
   total_plans: 355
-  completed_plans: 345
-  percent: 85
+  completed_plans: 346
+  percent: 88
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
 
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 
 ## Current Position
 
-Phase: 104 (Spectator event signup) — EXECUTING
+Phase: 104 (Spectator event signup) — EXECUTION COMPLETE, awaiting release
 Plan: 20 of 20
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
-Last activity: 2026-12-04 — Phase 104 execution started
+Last activity: 2026-12-04 — Gate 2 approved with recommendations; release hand-off v6.7.0 (the operator opens the PR; no tag, merge or push by any plan). Next: /gsd-code-review 104 --fix, /gsd-validate-phase 104, /gsd-secure-phase 104, then the operator's UAT after deploy
 
 **Phases 96 and 97 complete 2026-11-13.** Shipped as v6.1.0 (PR #170) and v6.2.0 (PR #171); the post-deploy UAT items (96: 7, 97: 5) were confirmed by the operator against production ("i think everything works. so mark as completed").
 
@@ -311,8 +311,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-12-04T12:07:30.607Z
-Stopped at: Completed 104-19-PLAN.md
+Last session: 2026-12-04T12:39:27.906Z
+Stopped at: Completed 104-20-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
