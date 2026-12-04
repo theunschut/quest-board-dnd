@@ -2,8 +2,8 @@ using QuestBoard.Domain.Enums;
 
 namespace QuestBoard.Service.ViewModels.EventViewModels;
 
-// One row of the availability grid: an event plus its three headline counts and the
-// per-member cell states for that event.
+// One row of the availability grid: an event plus its three headline counts, a separate
+// spectator count and the per-member cell states for that event.
 public class EventOverviewRowViewModel
 {
     public int EventId { get; set; }
@@ -27,6 +27,13 @@ public class EventOverviewRowViewModel
     // headcount. There is deliberately no count for No: a No answer is visible in its own
     // cell and is not counted anywhere on the page.
     public int MaybeCount { get; set; }
+
+    // Members who answered that they will watch. Never part of the Yes or Maybe figures.
+    public int SpectatorCount { get; set; }
+
+    // Whether the event allows spectators; the spectator figure is shown only when it does,
+    // even though a retained spectator on a switched-off event still counts in SpectatorCount.
+    public bool AllowSpectators { get; set; }
 
     // Positionally aligned with EventOverviewViewModel.Members -- Cells.Count always
     // equals Members.Count, and Cells[i] is this row's state for Members[i]. That

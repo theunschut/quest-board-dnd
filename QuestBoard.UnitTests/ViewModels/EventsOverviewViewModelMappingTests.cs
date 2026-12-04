@@ -48,6 +48,25 @@ public class EventsOverviewViewModelMappingTests
         result.MaybeCount.Should().Be(2);
     }
 
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 1)]
+    public void EventOverviewMapping_Row_CopiesSpectatorCountAndTheOption(bool allowSpectators, int spectatorCount)
+    {
+        var mapper = CreateMapper();
+        var source = new EventAvailabilityRow
+        {
+            Event = new Event { Id = 7, Title = "Session 7", Date = new DateOnly(2026, 9, 5), AllowSpectators = allowSpectators },
+            SpectatorCount = spectatorCount,
+            Cells = [AvailabilityCellState.Spectator]
+        };
+
+        var result = mapper.Map<EventOverviewRowViewModel>(source);
+
+        result.SpectatorCount.Should().Be(spectatorCount);
+        result.AllowSpectators.Should().Be(allowSpectators);
+    }
+
     [Fact]
     public void EventOverviewMapping_Row_PreservesCellOrderAndCount()
     {

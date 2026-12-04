@@ -118,6 +118,50 @@ public class EventsOverviewAggregationTests
     }
 
     [Fact]
+    public async Task EventOverviewCounts_Spectators_AreCountedSeparatelyAndNeverAsYesOrMaybe()
+    {
+        // Arrange: Yes answered, Yes unanswered, Maybe and two spectators.
+        var repository = Substitute.For<IEventRepository>();
+        var eventWithSignups = EventWith(1,
+            Signup(1, "Alice", VoteType.Yes, hasAnswered: true),
+            Signup(2, "Bob", VoteType.Yes, hasAnswered: false),
+            Signup(3, "Cara", VoteType.Maybe, hasAnswered: true),
+            Signup(4, "Dan", VoteType.Spectator, hasAnswered: true),
+            Signup(5, "Eve", VoteType.Spectator, hasAnswered: true));
+        repository.GetUpcomingWithSignupsAsync(Arg.Any<DateOnly>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([eventWithSignups]);
+        var service = CreateService(repository);
+
+        // Act
+        var overview = await service.GetAvailabilityOverviewAsync(10, TestContext.Current.CancellationToken);
+
+        // Assert
+        overview.Rows[0].YesCount.Should().Be(2);
+        overview.Rows[0].ConfirmedYesCount.Should().Be(1);
+        overview.Rows[0].MaybeCount.Should().Be(1);
+        overview.Rows[0].SpectatorCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task EventOverviewCounts_RetainedSpectatorOnSwitchedOffEvent_StillCounts()
+    {
+        // Arrange: a spectator row kept after the option was switched off.
+        var repository = Substitute.For<IEventRepository>();
+        var eventWithSignups = EventWith(1, Signup(1, "Alice", VoteType.Spectator, hasAnswered: true));
+        eventWithSignups.Event.AllowSpectators = false;
+        repository.GetUpcomingWithSignupsAsync(Arg.Any<DateOnly>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([eventWithSignups]);
+        var service = CreateService(repository);
+
+        // Act
+        var overview = await service.GetAvailabilityOverviewAsync(10, TestContext.Current.CancellationToken);
+
+        // Assert
+        overview.Rows[0].SpectatorCount.Should().Be(1);
+        overview.Rows[0].YesCount.Should().Be(0);
+    }
+
+    [Fact]
     public async Task EventOverviewCounts_No_IsCountedNowhere()
     {
         // Arrange: adding No rows must change neither YesCount, ConfirmedYesCount nor MaybeCount.

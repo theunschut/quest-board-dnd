@@ -169,6 +169,7 @@ internal class EventService(
             YesCount = eventWithSignups.Signups.Count(s => s.Availability == VoteType.Yes),
             ConfirmedYesCount = eventWithSignups.Signups.Count(s => s.Availability == VoteType.Yes && s.HasAnswered),
             MaybeCount = eventWithSignups.Signups.Count(s => s.Availability == VoteType.Maybe),
+            SpectatorCount = eventWithSignups.Signups.Count(s => s.Availability == VoteType.Spectator),
             Cells = cells
         };
     }
