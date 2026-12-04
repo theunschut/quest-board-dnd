@@ -5,15 +5,15 @@ milestone_name: Rolling Improvements
 current_phase: 104
 current_phase_name: Spectator event signup
 status: executing
-stopped_at: Completed 104-04-PLAN.md
-last_updated: "2026-12-04T08:37:29.573Z"
+stopped_at: Completed 104-05-PLAN.md
+last_updated: "2026-12-04T08:46:50.619Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 104 execution started
 progress:
   total_phases: 33
   completed_phases: 28
   total_plans: 355
-  completed_plans: 330
+  completed_plans: 331
   percent: 85
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 ## Current Position
 
 Phase: 104 (Spectator event signup) — EXECUTING
-Plan: 5 of 20
+Plan: 6 of 20
 Status: Ready to execute
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
 Last activity: 2026-12-04 — Phase 104 execution started
@@ -116,6 +116,7 @@ introduced by Phase 87.
 | Phase 103 P17 | 35min | 3 tasks | 6 files |
 | Phase 104 P02 | 20min | 3 tasks | 0 files |
 | Phase 104 P03 | 35min | 3 tasks | 0 files |
+| Phase 104 P05 | 40min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -202,6 +203,7 @@ v8.0's decision log has been archived — see `.planning/PROJECT.md` Key Decisio
 - [Phase 103]: [103-12] Gate 1: phone layout approved (one full-width column, brand-only static bar, footer); no copy changes; all mocks at v1, answers in gate1/answers.json
 - [Phase 103]: [103-13] the reference hint on the error page takes the card colour (--qb-fg), not the muted tone, because the muted tone measured 4.25:1 over the lightest board pixel
 - [Phase 103]: [103-13] the error page's Log out form opts into the site script's submit lock (data-disable-on-submit); the lock is opt-in, not on every form
+- [Phase 104]: [104-05] signup creation is guarded once in PlayerSignupRepository.AddAsync, since a follow-up import bypasses the service
 
 ### Roadmap Evolution
 
@@ -307,8 +309,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-12-04T08:37:29.531Z
-Stopped at: Completed 104-04-PLAN.md
+Last session: 2026-12-04T08:46:50.165Z
+Stopped at: Completed 104-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
