@@ -1,6 +1,7 @@
 using QuestBoard.Domain.Enums;
 using QuestBoard.IntegrationTests.Helpers;
 using System.Net;
+using System.Text.RegularExpressions;
 
 namespace QuestBoard.IntegrationTests.Controllers;
 
@@ -507,6 +508,60 @@ public class EventsControllerIntegrationTests(WebApplicationFactoryBase factory)
         open.GroupId.Should().Be(closed.GroupId);
         open.AllowSpectators.Should().BeTrue();
         closed.AllowSpectators.Should().BeFalse();
+    }
+
+    // The Edit form is where an organiser switches the option on and off. A ticked box posts true and then the
+    // hidden false; an unticked one posts the hidden false alone. A member's Spectate answer is posted as 3, the
+    // value the page sends, so the round trip proves the form's field is what the server's check reads.
+    [Fact]
+    public async Task Edit_TickingAllowSpectators_LetsMembersSpectate()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedGroupOneEventAsync("Spectator Option Round Trip", DateOnly.FromDateTime(DateTime.Today));
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_edit", "event_dm_spectators_edit@example.com", roles: ["DungeonMaster"]);
+        var (memberClient, member) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_member_spectates", "event_member_spectates@example.com");
+
+        List<KeyValuePair<string, string>> EditBody(bool ticked)
+        {
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new("Id", eventId.ToString()),
+                new("Title", "Spectator Option Round Trip"),
+                new("Date", DateTime.Today.ToString("yyyy-MM-dd"))
+            };
+            if (ticked)
+                fields.Add(new("AllowSpectators", "true"));
+            fields.Add(new("AllowSpectators", "false"));
+            return fields;
+        }
+
+        Task<HttpResponseMessage> Spectate() => memberClient.PostAsync($"/Events/SetAvailability/{eventId}",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["availability"] = "3" }),
+            TestContext.Current.CancellationToken);
+
+        var ticked = await dmClient.PostAsync($"/Events/Edit/{eventId}", new FormUrlEncodedContent(EditBody(ticked: true)),
+            TestContext.Current.CancellationToken);
+
+        ticked.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await GetEventAsync(eventId)).AllowSpectators.Should().BeTrue();
+
+        var editPage = await dmClient.GetStringAsync($"/Events/Edit/{eventId}", TestContext.Current.CancellationToken);
+        Regex.IsMatch(editPage, "<input\\b(?=[^>]*type=\"checkbox\")(?=[^>]*id=\"allowSpectators\")(?=[^>]*checked=\"checked\")[^>]*>")
+            .Should().BeTrue("the next Edit shows the box ticked");
+
+        (await Spectate()).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await GetSignupAsync(eventId, member.Id))!.Availability.Should().Be((int)VoteType.Spectator);
+
+        var unticked = await dmClient.PostAsync($"/Events/Edit/{eventId}", new FormUrlEncodedContent(EditBody(ticked: false)),
+            TestContext.Current.CancellationToken);
+
+        unticked.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await GetEventAsync(eventId)).AllowSpectators.Should().BeFalse();
+
+        (await Spectate()).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await GetSignupAsync(eventId, member.Id))!.Availability.Should().Be((int)VoteType.Spectator);
     }
 
     [Fact]

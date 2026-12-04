@@ -59,6 +59,12 @@
                    Placeholder = "What's happening?"
                }); }
 
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" asp-for="AllowSpectators" id="allowSpectators" aria-describedby="allowSpectatorsHelp" />
+                <label class="form-check-label" for="allowSpectators">Allow spectators</label>
+                <div id="allowSpectatorsHelp" class="form-text">Members can answer Spectate as well as Yes, Maybe or No. Spectators are listed apart from players and are not counted as Yes. Turning this off later keeps the spectators who already answered.</div>
+            </div>
+
             <hr />
 
             <div class="d-flex justify-content-between">
