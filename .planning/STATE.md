@@ -2,18 +2,18 @@
 gsd_state_version: 1.0
 milestone: v9.0
 milestone_name: Rolling Improvements
-current_phase: 103
-current_phase_name: Themed Error Pages
-status: verifying
-stopped_at: Completed 103-18-PLAN.md
-last_updated: "2026-12-03T15:23:52.732Z"
-last_activity: 2026-12-03
-last_activity_desc: Phase 103 Gate 2 approved at v2; ready for the v6.6.0 release hand-off
+current_phase: 104
+current_phase_name: Spectator event signup
+status: executing
+stopped_at: Completed 104-01-PLAN.md
+last_updated: "2026-12-04T08:07:18.841Z"
+last_activity: 2026-12-04
+last_activity_desc: Phase 104 execution started
 progress:
   total_phases: 33
   completed_phases: 28
   total_plans: 355
-  completed_plans: 326
+  completed_plans: 327
   percent: 85
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
@@ -25,15 +25,15 @@ state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 
 **Core value:** The quest board must reliably let DMs post quests and players sign up — everything else enhances that loop.
-**Current focus:** Phase 103 — Themed Error Pages
+**Current focus:** Phase 104 — Spectator event signup
 
 ## Current Position
 
-Phase: 103 (Themed Error Pages) — all 18 plans executed; Gate 2 approved, ready for the v6.6.0 release
-Plan: 18 of 18
-Status: Phase complete — ready for verification
+Phase: 104 (Spectator event signup) — EXECUTING
+Plan: 2 of 20
+Status: Ready to execute
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
-Last activity: 2026-12-03 — Phase 103 Gate 2 approved at v2 (v1 rejected the Go back keyboard gap, fixed in ce711a92/0da39eae/63a7cc57); 103-18 complete, release v6.6.0 via the PR the operator opens; next: /gsd-code-review 103 --fix, /gsd-validate-phase 103, /gsd-secure-phase 103
+Last activity: 2026-12-04 — Phase 104 execution started
 
 **Phases 96 and 97 complete 2026-11-13.** Shipped as v6.1.0 (PR #170) and v6.2.0 (PR #171); the post-deploy UAT items (96: 7, 97: 5) were confirmed by the operator against production ("i think everything works. so mark as completed").
 
@@ -305,8 +305,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-12-03T15:23:52.690Z
-Stopped at: Completed 103-18-PLAN.md
+Last session: 2026-12-04T08:07:18.793Z
+Stopped at: Completed 104-01-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
