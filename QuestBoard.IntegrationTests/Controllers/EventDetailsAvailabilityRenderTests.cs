@@ -1,6 +1,7 @@
 using QuestBoard.Domain.Enums;
 using QuestBoard.IntegrationTests.Helpers;
 using System.Net;
+using System.Text.RegularExpressions;
 
 namespace QuestBoard.IntegrationTests.Controllers;
 
@@ -27,7 +28,17 @@ public class EventDetailsAvailabilityRenderTests(WebApplicationFactoryBase facto
         return ValueTask.CompletedTask;
     }
 
-    private async Task<int> SeedEventAsync(string title = "Council Session")
+    // The spectator badge is the quest's class list, icon and word. The quest view writes it over three
+    // lines and this view writes it on one, so every assertion allows whitespace between the parts.
+    private static readonly Regex SpectatorBadge = new(
+        @"<span class=""badge bg-info"">\s*<i class=""fas fa-eye me-1"" aria-hidden=""true""></i>\s*Spectator\s*</span>",
+        RegexOptions.Compiled);
+
+    private static readonly Regex AnswerButton = new(
+        @"<button\b[^>]*\bdata-answer=""(?<value>\d+)""[^>]*>",
+        RegexOptions.Compiled);
+
+    private async Task<int> SeedEventAsync(string title = "Council Session", bool allowSpectators = false)
     {
         await using var ctx = factory.Database.CreateContext();
         var eventEntity = new EventEntity
@@ -35,7 +46,8 @@ public class EventDetailsAvailabilityRenderTests(WebApplicationFactoryBase facto
             Title = title,
             GroupId = 1,
             Date = DateOnly.FromDateTime(DateTime.Today),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            AllowSpectators = allowSpectators
         };
         ctx.Events.Add(eventEntity);
         await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -231,5 +243,102 @@ public class EventDetailsAvailabilityRenderTests(WebApplicationFactoryBase facto
 
         body.Should().NotContain("0 people have signed up");
         body.Should().Contain("Delete this event? This action cannot be undone.");
+    }
+
+    private static async Task<string> GetDetailsAsync(HttpClient client, int eventId)
+    {
+        var response = await client.GetAsync($"/Events/Details/{eventId}", TestContext.Current.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+    }
+
+    // The class list of the element that directly holds the answer buttons: the last opening div
+    // before the first button.
+    private static string AnswerGroupClasses(string body)
+    {
+        var firstButton = AnswerButton.Match(body);
+        firstButton.Success.Should().BeTrue("the page offers answer buttons");
+        var divStart = body.LastIndexOf("<div", firstButton.Index, StringComparison.Ordinal);
+        var tag = body[divStart..(body.IndexOf('>', divStart) + 1)];
+        return Regex.Match(tag, @"class=""(?<cls>[^""]*)""").Groups["cls"].Value;
+    }
+
+    private static string ButtonTag(string body, int answer)
+    {
+        var match = AnswerButton.Matches(body).Single(m => m.Groups["value"].Value == answer.ToString());
+        return match.Value;
+    }
+
+    [Fact]
+    public async Task Details_AllowingEvent_MemberSpectatesAndSeesSpectatorAsTheirAnswer()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(allowSpectators: true);
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtavail_spectate_viewer", "evtavail_spectate_viewer@example.com");
+
+        var body = await GetDetailsAsync(client, eventId);
+
+        AnswerButton.Matches(body).Should().HaveCount(4);
+        var spectate = Regex.Match(body,
+            @"<button\b[^>]*\bdata-answer=""(?<value>\d+)""[^>]*\bdata-answer-url=""(?<url>[^""]+)""[^>]*>\s*<i class=""fas fa-eye me-2""");
+        spectate.Success.Should().BeTrue("the Spectate button carries its own answer and address");
+        var token = Regex.Match(body, @"name=""request-verification-token"" content=""(?<t>[^""]+)""").Groups["t"].Value;
+
+        var post = await client.PostAsync(WebUtility.HtmlDecode(spectate.Groups["url"].Value),
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["availability"] = spectate.Groups["value"].Value,
+                ["__RequestVerificationToken"] = token
+            }),
+            TestContext.Current.CancellationToken);
+
+        post.StatusCode.Should().Be(HttpStatusCode.OK);
+        var after = await GetDetailsAsync(client, eventId);
+        Regex.IsMatch(after, @"Your current answer:\s*<span class=""badge bg-info"">").Should().BeTrue();
+        SpectatorBadge.IsMatch(after).Should().BeTrue("the member's answer reads as the Spectator badge");
+    }
+
+    [Fact]
+    public async Task Details_AllowingEvent_ButtonsRunYesSpectateMaybeNoInTheirOwnGroup()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(allowSpectators: true);
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtavail_group_viewer", "evtavail_group_viewer@example.com");
+
+        var body = await GetDetailsAsync(client, eventId);
+
+        AnswerButton.Matches(body).Select(m => m.Groups["value"].Value).Should().Equal("2", "3", "1", "0");
+
+        var spectate = ButtonTag(body, 3);
+        spectate.Should().Contain("class=\"btn btn-info\"");
+        Regex.IsMatch(body, @"data-answer=""3""[^>]*>\s*<i class=""fas fa-eye me-2"" aria-hidden=""true""></i>Spectate\s*</button>")
+            .Should().BeTrue("Spectate carries the eye icon, its spacing and the word");
+
+        // The framework's flex utilities cannot be overridden by a page rule, so the four-button group
+        // takes its own class and none of them.
+        var groupClasses = AnswerGroupClasses(body).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        groupClasses.Should().Contain("answer-buttons");
+        groupClasses.Should().Contain("answer-buttons--grid");
+        groupClasses.Should().NotContain("d-flex").And.NotContain("flex-wrap").And.NotContain("flex-fill");
+        foreach (var match in AnswerButton.Matches(body).Select(m => m.Value))
+            match.Should().NotContain("flex-fill", "a button in the four-button group is laid out by the group's own rule");
+    }
+
+    [Fact]
+    public async Task Details_EventNotAllowingSpectators_KeepsTodaysThreeButtonGroup()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync();
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtavail_three_viewer", "evtavail_three_viewer@example.com");
+
+        var body = await GetDetailsAsync(client, eventId);
+
+        AnswerButton.Matches(body).Select(m => m.Groups["value"].Value).Should().Equal("2", "1", "0");
+        AnswerGroupClasses(body).Should().Be("d-flex flex-wrap flex-grow-1 flex-md-grow-0 gap-2");
+        body.Should().NotContain("answer-buttons");
+        body.Should().NotContain("Spectate");
     }
 }

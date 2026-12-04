@@ -19,10 +19,12 @@
         : $"Delete this event? {Model.SignupCount} {(Model.SignupCount == 1 ? "person has" : "people have")} signed up and their availability will be lost. This action cannot be undone.";
     var cancelConfirmMessage = $"Cancel this session on {Model.Date:dddd, MMMM d, yyyy}? It stays on the calendar, struck through, so everyone can see it's off instead of missing. This does not delete any availability answers already given.";
     var restoreConfirmMessage = $"Restore this session on {Model.Date:dddd, MMMM d, yyyy}? It will show as scheduled again.";
+    var setAvailabilityUrl = Url.Action("SetAvailability", "Events", new { id = Model.Id });
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/markdown-content.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/event-details.css" asp-append-version="true" />
 }
 
 @* Plain page-level breadcrumb navigation, not part of the event's own content -- the active
@@ -154,6 +156,10 @@
                         {
                             <span class="badge bg-danger"><i class="fas fa-times me-1" aria-hidden="true"></i>No</span>
                         }
+                        else if (Model.MyAvailability == VoteType.Spectator)
+                        {
+                            <span class="badge bg-info"><i class="fas fa-eye me-1" aria-hidden="true"></i>Spectator</span>
+                        }
                     </p>
                 }
                 else if (Model.IsCancelled)
@@ -185,17 +191,40 @@
                                 </button>
                             }
                         </div>
-                        <div class="d-flex flex-wrap flex-grow-1 flex-md-grow-0 gap-2">
-                            <button type="button" class="btn btn-success flex-fill flex-md-grow-0" data-answer="@((int)VoteType.Yes)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
-                                <i class="fas fa-check me-2" aria-hidden="true"></i>Yes
-                            </button>
-                            <button type="button" class="btn btn-warning flex-fill flex-md-grow-0" data-answer="@((int)VoteType.Maybe)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
-                                <i class="fas fa-question me-2" aria-hidden="true"></i>Maybe
-                            </button>
-                            <button type="button" class="btn btn-danger flex-fill flex-md-grow-0" data-answer="@((int)VoteType.No)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
-                                <i class="fas fa-times me-2" aria-hidden="true"></i>No
-                            </button>
-                        </div>
+                        @* The four-button group has its own class because the framework's flex utilities cannot
+                           be overridden by a page rule. Spectate is offered only where the organiser allowed
+                           spectators, and the server refuses it anywhere else. *@
+                        @if (Model.AllowSpectators)
+                        {
+                            <div class="answer-buttons answer-buttons--grid">
+                                <button type="button" class="btn btn-success" data-answer="@((int)VoteType.Yes)" data-answer-url="@setAvailabilityUrl">
+                                    <i class="fas fa-check me-2" aria-hidden="true"></i>Yes
+                                </button>
+                                <button type="button" class="btn btn-info" data-answer="@((int)VoteType.Spectator)" data-answer-url="@setAvailabilityUrl">
+                                    <i class="fas fa-eye me-2" aria-hidden="true"></i>Spectate
+                                </button>
+                                <button type="button" class="btn btn-warning" data-answer="@((int)VoteType.Maybe)" data-answer-url="@setAvailabilityUrl">
+                                    <i class="fas fa-question me-2" aria-hidden="true"></i>Maybe
+                                </button>
+                                <button type="button" class="btn btn-danger" data-answer="@((int)VoteType.No)" data-answer-url="@setAvailabilityUrl">
+                                    <i class="fas fa-times me-2" aria-hidden="true"></i>No
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-wrap flex-grow-1 flex-md-grow-0 gap-2">
+                                <button type="button" class="btn btn-success flex-fill flex-md-grow-0" data-answer="@((int)VoteType.Yes)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
+                                    <i class="fas fa-check me-2" aria-hidden="true"></i>Yes
+                                </button>
+                                <button type="button" class="btn btn-warning flex-fill flex-md-grow-0" data-answer="@((int)VoteType.Maybe)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
+                                    <i class="fas fa-question me-2" aria-hidden="true"></i>Maybe
+                                </button>
+                                <button type="button" class="btn btn-danger flex-fill flex-md-grow-0" data-answer="@((int)VoteType.No)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
+                                    <i class="fas fa-times me-2" aria-hidden="true"></i>No
+                                </button>
+                            </div>
+                        }
                     </div>
                 }
             </div>

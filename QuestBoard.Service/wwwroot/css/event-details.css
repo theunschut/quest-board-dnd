@@ -1,0 +1,44 @@
+/*
+ * Event Details. A page sheet in the pages layer, on tokens only.
+ *
+ * The answer buttons of an event that allows spectators take their own group class. The vendor layer's flex utilities
+ * carry the important flag, and a declaration of that kind in an earlier layer beats every rule of a later layer, so a
+ * group that carried those utilities could not be laid out here. The group that holds three buttons keeps its
+ * utilities and is not touched. Nothing moves a control away from its place in the document, so a keyboard reads the
+ * row the way the eye does: Yes, Spectate, Maybe, No.
+ */
+@layer pages {
+  /* Desktop: a wrapping row of content-width buttons, to the right of the Withdraw cell. */
+  .answer-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--qb-space-sm);
+  }
+
+  /*
+   * The page has no phone twin, so the phone layout of the answer controls is a width rule. The group takes the whole
+   * line, under the Withdraw cell when there is one, as two equal columns in document order: Yes and Spectate on the
+   * first row, Maybe and No on the second. Every cell keeps the foundation's tap height.
+   */
+  @media (max-width: 767.98px) {
+    .answer-buttons {
+      flex: 1 1 100%;
+    }
+
+    .answer-buttons--grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .answer-buttons .btn {
+      min-height: var(--qb-hit-min);
+    }
+  }
+
+  /* A window too narrow for two columns would squeeze the label, so the buttons take one column of four rows. */
+  @media (max-width: 359.98px) {
+    .answer-buttons--grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
