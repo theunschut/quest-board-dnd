@@ -41,13 +41,14 @@ public interface IEventRepository : IBaseRepository<Event>
     Task<bool> SetCancelledAsync(int eventId, DateTime? cancelledAt, CancellationToken token = default);
 
     /// <summary>
-    /// Overwrites the title, description and start time on every event whose id is in the
-    /// given collection, in a single save, and returns how many rows were actually updated.
+    /// Overwrites the title, description, start time and whether spectators are allowed on
+    /// every event whose id is in the given collection, in a single save, and returns how many
+    /// rows were actually updated.
     /// Deciding which occurrences are eligible for the sweep happens elsewhere; this method
     /// only performs the write. Returns 0 immediately without touching the database when the
     /// collection is empty.
     /// </summary>
-    Task<int> ApplyTemplateToOccurrencesAsync(IReadOnlyCollection<int> eventIds, string title, string? description, TimeOnly? startTime, CancellationToken token = default);
+    Task<int> ApplyTemplateToOccurrencesAsync(IReadOnlyCollection<int> eventIds, string title, string? description, TimeOnly? startTime, bool allowSpectators, CancellationToken token = default);
 
     /// <summary>
     /// Counts events belonging to the given series, dated on the given date, that are not

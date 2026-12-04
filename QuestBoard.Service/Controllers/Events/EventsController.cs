@@ -314,11 +314,12 @@ public class EventsController(
                 return BadRequest();
             }
 
-            // Only the title, description and start time propagate forward. The edited
-            // occurrence's own date is never pushed onto its siblings, because moving one
-            // session must never drag the rest of the series with it.
+            // Only the title, description, start time and whether spectators are allowed
+            // propagate forward. The edited occurrence's own date is never pushed onto its
+            // siblings, because moving one session must never drag the rest of the series
+            // with it.
             await eventSeriesService.ApplyTemplateToFutureAsync(
-                existingEvent.SeriesId.Value, id, viewModel.Title, viewModel.Description, viewModel.StartTime, token);
+                existingEvent.SeriesId.Value, id, viewModel.Title, viewModel.Description, viewModel.StartTime, viewModel.AllowSpectators, token);
 
             TempData["Success"] = "This event and all future sessions in the series were updated.";
         }

@@ -127,7 +127,7 @@ internal class EventSeriesRepository(QuestBoardContext dbContext, IMapper mapper
     }
 
     /// <inheritdoc/>
-    public async Task<bool> SetTemplateAsync(int seriesId, string title, string? description, TimeOnly? startTime, CancellationToken token = default)
+    public async Task<bool> SetTemplateAsync(int seriesId, string title, string? description, TimeOnly? startTime, bool allowSpectators, CancellationToken token = default)
     {
         var entity = await DbSet.FirstOrDefaultAsync(s => s.Id == seriesId, token);
         if (entity == null) return false;
@@ -135,6 +135,7 @@ internal class EventSeriesRepository(QuestBoardContext dbContext, IMapper mapper
         entity.Title = title;
         entity.Description = description;
         entity.StartTime = startTime;
+        entity.AllowSpectators = allowSpectators;
 
         await DbContext.SaveChangesAsync(token);
         return true;

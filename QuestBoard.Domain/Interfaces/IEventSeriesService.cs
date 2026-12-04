@@ -86,9 +86,10 @@ public interface IEventSeriesService
     Task DetachAsync(int seriesId, CancellationToken token = default);
 
     /// <summary>
-    /// The "this and future events" edit scope. Updates the series template and then only the
-    /// future occurrences that nobody has separately moved, edited or cancelled. No past
-    /// occurrence is ever rewritten by any scope. Returns the number of occurrences swept.
+    /// The "this and future events" edit scope. Updates the series template (title, description,
+    /// start time and whether spectators are allowed) and then only the future occurrences that
+    /// nobody has separately moved, edited or cancelled. No past occurrence is ever rewritten by
+    /// any scope, and no stored answer is touched. Returns the number of occurrences swept.
     /// </summary>
-    Task<int> ApplyTemplateToFutureAsync(int seriesId, int editedEventId, string title, string? description, TimeOnly? startTime, CancellationToken token = default);
+    Task<int> ApplyTemplateToFutureAsync(int seriesId, int editedEventId, string title, string? description, TimeOnly? startTime, bool allowSpectators, CancellationToken token = default);
 }

@@ -104,4 +104,59 @@ public class EventSeriesSpectatorTests(WebApplicationFactoryBase factory)
         occurrences.Should().NotBeEmpty();
         occurrences.Should().OnlyContain(e => !e.AllowSpectators);
     }
+
+    [Fact]
+    public async Task ThisAndFuture_SwitchingSpectatorsOff_KeepsStoredAnswers()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        factory.TestGroupContext.ActiveGroupId = 1;
+        const string title = "Spectator Sweep Series";
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "seriesspec_sweep_dm", "seriesspec_sweep_dm@example.com", roles: ["DungeonMaster"]);
+        (await PostRecurringCreateAsync(dmClient, title, true, false)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var (_, member) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "seriesspec_sweep_member", "seriesspec_sweep_member@example.com");
+
+        var (_, before) = await ReadSeriesAsync(title);
+        before.Count.Should().BeGreaterThanOrEqualTo(3);
+        before.Should().OnlyContain(e => e.AllowSpectators);
+        var edited = before[0];
+        var later = before[2];
+
+        await using (var ctx = factory.Database.CreateContext())
+        {
+            ctx.Set<EventSignupEntity>().Add(new EventSignupEntity
+            {
+                EventId = later.Id,
+                UserId = member.Id,
+                Availability = (int)VoteType.Spectator,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        // Only the hidden false is posted: the box is unticked.
+        var response = await dmClient.PostAsync($"/Events/Edit/{edited.Id}", new FormUrlEncodedContent(
+            new List<KeyValuePair<string, string>>
+            {
+                new("Id", edited.Id.ToString()),
+                new("Title", title),
+                new("Date", edited.Date.ToString("yyyy-MM-dd")),
+                new("EditScope", "ThisAndFutureEvents"),
+                new("AllowSpectators", "false")
+            }), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var (series, after) = await ReadSeriesAsync(title);
+        series.AllowSpectators.Should().BeFalse();
+        after.Should().OnlyContain(e => !e.AllowSpectators);
+
+        await using var readCtx = factory.Database.CreateContext();
+        var answer = await readCtx.Set<EventSignupEntity>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(s => s.EventId == later.Id && s.UserId == member.Id, TestContext.Current.CancellationToken);
+        answer.Availability.Should().Be(3);
+    }
 }

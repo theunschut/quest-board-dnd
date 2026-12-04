@@ -281,6 +281,7 @@ public class FeedRevisionStamperTests
             case nameof(EventEntity.Description): entity.Description = "A new description"; break;
             case nameof(EventEntity.SeriesId): entity.SeriesId = 5; break;
             case nameof(EventEntity.SeriesSlotIndex): entity.SeriesSlotIndex = 3; break;
+            case nameof(EventEntity.AllowSpectators): entity.AllowSpectators = !entity.AllowSpectators; break;
             default: throw new ArgumentOutOfRangeException(nameof(field), field, null);
         }
     }
@@ -289,6 +290,7 @@ public class FeedRevisionStamperTests
     [InlineData(nameof(EventEntity.Description))]
     [InlineData(nameof(EventEntity.SeriesId))]
     [InlineData(nameof(EventEntity.SeriesSlotIndex))]
+    [InlineData(nameof(EventEntity.AllowSpectators))]
     public async Task Event_ChangingOnlyAFieldTheFeedDoesNotShow_LeavesTheRevisionAndStampUntouched(string field)
     {
         var store = new Store();
@@ -754,7 +756,7 @@ public class FeedRevisionStamperTests
         {
             var repository = new EventRepository(context, CreateMapper());
             await repository.ApplyTemplateToOccurrencesAsync(
-                [retitled, moved, describedOnly], "Session", "New description", new TimeOnly(20, 0), Token);
+                [retitled, moved, describedOnly], "Session", "New description", new TimeOnly(20, 0), false, Token);
         }
 
         (await ReadEventAsync(store, retitled)).FeedRevision.Should().Be(2);

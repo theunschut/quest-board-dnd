@@ -462,7 +462,7 @@ public class EventSeriesMaterializationTests
 
         var service = CreateService(context, groupContext, OneShotResolver(), NoMembersRepository());
 
-        var sweptCount = await service.ApplyTemplateToFutureAsync(seriesId, editedEvent.Id, "New Title", "New Description", new TimeOnly(19, 0), TestContext.Current.CancellationToken);
+        var sweptCount = await service.ApplyTemplateToFutureAsync(seriesId, editedEvent.Id, "New Title", "New Description", new TimeOnly(19, 0), false, TestContext.Current.CancellationToken);
 
         sweptCount.Should().Be(1);
         var updated = await context.Events.SingleAsync(e => e.Id == untouchedFuture.Id, TestContext.Current.CancellationToken);
@@ -488,7 +488,7 @@ public class EventSeriesMaterializationTests
 
         var service = CreateService(context, groupContext, OneShotResolver(), NoMembersRepository());
 
-        var sweptCount = await service.ApplyTemplateToFutureAsync(seriesId, editedEvent.Id, "New Title", "New Description", new TimeOnly(19, 0), TestContext.Current.CancellationToken);
+        var sweptCount = await service.ApplyTemplateToFutureAsync(seriesId, editedEvent.Id, "New Title", "New Description", new TimeOnly(19, 0), false, TestContext.Current.CancellationToken);
 
         sweptCount.Should().Be(0);
         (await context.Events.SingleAsync(e => e.Id == pastOccurrence.Id, TestContext.Current.CancellationToken)).Title.Should().Be("Old Title");
@@ -513,11 +513,56 @@ public class EventSeriesMaterializationTests
 
         var service = CreateService(context, groupContext, OneShotResolver(), NoMembersRepository());
 
-        var sweptCount = await service.ApplyTemplateToFutureAsync(seriesId, editedEvent.Id, "New Title", "New Description", new TimeOnly(19, 0), TestContext.Current.CancellationToken);
+        var sweptCount = await service.ApplyTemplateToFutureAsync(seriesId, editedEvent.Id, "New Title", "New Description", new TimeOnly(19, 0), false, TestContext.Current.CancellationToken);
 
         sweptCount.Should().Be(0);
         (await context.Events.SingleAsync(e => e.Id == movedOccurrence.Id, TestContext.Current.CancellationToken)).Title.Should().Be("Old Title");
         (await context.Events.SingleAsync(e => e.Id == separatelyEditedOccurrence.Id, TestContext.Current.CancellationToken)).Title.Should().Be("Somebody Already Renamed This");
+    }
+
+    [Fact]
+    public async Task ApplyTemplateToFutureAsync_CarriesAllowSpectatorsToEligibleOccurrencesAndTemplate()
+    {
+        var dbName = nameof(ApplyTemplateToFutureAsync_CarriesAllowSpectatorsToEligibleOccurrencesAndTemplate);
+        var groupContext = new MutableTestGroupContext { ActiveGroupId = 1 };
+        await using var context = CreateContext(dbName, groupContext);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var seriesId = await SeedSeriesAsync(context, 1, today, 1, "1", title: "Old Title");
+        var editedEvent = await SeedOccurrenceAsync(context, seriesId, 1, today, slotIndex: 0, title: "Old Title");
+        var untouchedFuture = await SeedOccurrenceAsync(context, seriesId, 1, today.AddDays(7), slotIndex: 1, title: "Old Title");
+
+        var service = CreateService(context, groupContext, OneShotResolver(), NoMembersRepository());
+
+        var sweptCount = await service.ApplyTemplateToFutureAsync(seriesId, editedEvent.Id, "Old Title", null, null, true, TestContext.Current.CancellationToken);
+
+        sweptCount.Should().Be(1);
+        (await context.Events.SingleAsync(e => e.Id == untouchedFuture.Id, TestContext.Current.CancellationToken)).AllowSpectators.Should().BeTrue();
+        (await context.EventSeries.SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken)).AllowSpectators.Should().BeTrue();
+        // The edited occurrence is saved on its own before the sweep runs and is never swept.
+        (await context.Events.SingleAsync(e => e.Id == editedEvent.Id, TestContext.Current.CancellationToken)).AllowSpectators.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ApplyTemplateToFutureAsync_SkipsOccurrenceWhoseOptionWasChangedSeparately()
+    {
+        var dbName = nameof(ApplyTemplateToFutureAsync_SkipsOccurrenceWhoseOptionWasChangedSeparately);
+        var groupContext = new MutableTestGroupContext { ActiveGroupId = 1 };
+        await using var context = CreateContext(dbName, groupContext);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var seriesId = await SeedSeriesAsync(context, 1, today, 1, "1", title: "Old Title");
+        var editedEvent = await SeedOccurrenceAsync(context, seriesId, 1, today, slotIndex: 0, title: "Old Title");
+        // Slot 1 sits on its natural date with the template's title, but its option was
+        // switched on by itself, so it no longer matches the template.
+        var separatelyEdited = await SeedOccurrenceAsync(context, seriesId, 1, today.AddDays(7), slotIndex: 1, title: "Old Title", allowSpectators: true);
+
+        var service = CreateService(context, groupContext, OneShotResolver(), NoMembersRepository());
+
+        var sweptCount = await service.ApplyTemplateToFutureAsync(seriesId, editedEvent.Id, "New Title", null, null, false, TestContext.Current.CancellationToken);
+
+        sweptCount.Should().Be(0);
+        var stored = await context.Events.SingleAsync(e => e.Id == separatelyEdited.Id, TestContext.Current.CancellationToken);
+        stored.Title.Should().Be("Old Title");
+        stored.AllowSpectators.Should().BeTrue();
     }
 
     // -------------------------------------------------------------------

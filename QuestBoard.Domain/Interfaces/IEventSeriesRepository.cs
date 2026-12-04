@@ -54,11 +54,11 @@ public interface IEventSeriesRepository : IBaseRepository<EventSeries>
     Task<int> SetEndDateAsync(int seriesId, DateOnly endDate, bool removeFutureOccurrences, CancellationToken token = default);
 
     /// <summary>
-    /// Overwrites the series' template fields (title, description, start time). Returns false
-    /// when the series does not exist or belongs to another board. This is the only writer of
-    /// the series template.
+    /// Overwrites the series' template fields (title, description, start time, whether
+    /// spectators are allowed). Returns false when the series does not exist or belongs to
+    /// another board. This is the only writer of the series template.
     /// </summary>
-    Task<bool> SetTemplateAsync(int seriesId, string title, string? description, TimeOnly? startTime, CancellationToken token = default);
+    Task<bool> SetTemplateAsync(int seriesId, string title, string? description, TimeOnly? startTime, bool allowSpectators, CancellationToken token = default);
 
     /// <summary>
     /// Removes every occurrence of the series and then the series row itself. Occurrence
