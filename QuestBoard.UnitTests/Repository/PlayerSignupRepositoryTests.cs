@@ -187,6 +187,43 @@ public class PlayerSignupRepositoryTests
             .Should().Equal(1);
     }
 
+    // -------------------------------------------------------------------
+    // UpdateAsync
+    // -------------------------------------------------------------------
+
+    [Fact]
+    public async Task UpdateAsync_DateVoteOutsideYesMaybeNo_ThrowsAndKeepsStoredVotes()
+    {
+        // Arrange: an unselected signup holding one Yes vote, so the update never reaches a
+        // seat-related change and only the vote guard is under test.
+        await using var context = CreateContext(nameof(UpdateAsync_DateVoteOutsideYesMaybeNo_ThrowsAndKeepsStoredVotes));
+        await SeedQuestAndUserAsync(context, questId: 1, playerId: 101);
+        context.Add(new ProposedDateEntity { Id = 5, QuestId = 1, Date = DateTime.UtcNow });
+        var signup = MakeSignupEntity(1, questId: 1, isSelected: false);
+        signup.DateVotes = [new PlayerDateVoteEntity { ProposedDateId = 5, PlayerSignupId = 1, Vote = (int)VoteType.Yes }];
+        context.PlayerSignups.Add(signup);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var model = new QuestBoard.Domain.Models.QuestBoard.PlayerSignup
+        {
+            Id = 1,
+            Player = new QuestBoard.Domain.Models.User { Id = 101, Name = "Player 101", Email = "player101@test.com" },
+            Quest = new QuestBoard.Domain.Models.QuestBoard.Quest { Id = 1, Title = "Test Quest", Description = "A quest" },
+            DateVotes = [new QuestBoard.Domain.Models.QuestBoard.PlayerDateVote { ProposedDateId = 5, PlayerSignupId = 1, Vote = (VoteType)3 }]
+        };
+
+        var repository = new PlayerSignupRepository(context, CreateMapper());
+
+        // Act
+        var act = () => repository.UpdateAsync(model, TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        context.ChangeTracker.Clear();
+        (await context.Set<PlayerDateVoteEntity>().Where(dv => dv.PlayerSignupId == 1).Select(dv => dv.Vote).ToListAsync(TestContext.Current.CancellationToken))
+            .Should().Equal((int)VoteType.Yes);
+    }
+
     [Fact]
     public async Task ChangeVoteAsync_AnyVote_SetsLastVoteChangeTimeToRecentNonNullValue()
     {
