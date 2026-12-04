@@ -115,13 +115,15 @@ public class EventSeriesMaterializationTests
         int intervalWeeks,
         string cycleMask,
         DateOnly? endDate = null,
-        string title = "Test Series")
+        string title = "Test Series",
+        bool allowSpectators = false)
     {
         await EnsureGroupAsync(context, groupId);
 
         var series = new EventSeriesEntity
         {
             Title = title,
+            AllowSpectators = allowSpectators,
             AnchorDate = anchorDate,
             IntervalWeeks = intervalWeeks,
             WeekDay = (int)anchorDate.DayOfWeek,
@@ -141,13 +143,15 @@ public class EventSeriesMaterializationTests
         DateOnly date,
         int? slotIndex,
         bool cancelled = false,
-        string title = "Test Series")
+        string title = "Test Series",
+        bool allowSpectators = false)
     {
         await EnsureGroupAsync(context, groupId);
 
         var entity = new EventEntity
         {
             Title = title,
+            AllowSpectators = allowSpectators,
             Date = date,
             SeriesId = seriesId,
             SeriesSlotIndex = slotIndex,
@@ -180,6 +184,24 @@ public class EventSeriesMaterializationTests
         occurrences.Should().HaveCount(RunwaySize);
         occurrences.Should().OnlyContain(o => o.Date >= today);
         occurrences.Select(o => o.SeriesSlotIndex).Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task TopUpAsync_SeriesAllowingSpectators_NewOccurrencesAllowSpectators()
+    {
+        var dbName = nameof(TopUpAsync_SeriesAllowingSpectators_NewOccurrencesAllowSpectators);
+        var groupContext = new MutableTestGroupContext { ActiveGroupId = 1 };
+        await using var context = CreateContext(dbName, groupContext);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var seriesId = await SeedSeriesAsync(context, 1, today, 1, "1", allowSpectators: true);
+        var service = CreateService(context, groupContext, OneShotResolver(), NoMembersRepository());
+
+        var created = await service.TopUpAsync(seriesId, TestContext.Current.CancellationToken);
+
+        created.Should().Be(RunwaySize);
+        var occurrences = await context.Events.Where(e => e.SeriesId == seriesId).ToListAsync(TestContext.Current.CancellationToken);
+        occurrences.Should().HaveCount(RunwaySize);
+        occurrences.Should().OnlyContain(o => o.AllowSpectators);
     }
 
     [Fact]

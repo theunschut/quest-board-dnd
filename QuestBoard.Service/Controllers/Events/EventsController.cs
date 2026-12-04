@@ -184,6 +184,7 @@ public class EventsController(
             Title = viewModel.Title,
             Description = viewModel.Description,
             StartTime = viewModel.StartTime,
+            AllowSpectators = viewModel.AllowSpectators,
             AnchorDate = viewModel.Date,
             IntervalWeeks = viewModel.IntervalWeeks,
             // Normalized through FormatMask so the persisted form is canonical regardless of

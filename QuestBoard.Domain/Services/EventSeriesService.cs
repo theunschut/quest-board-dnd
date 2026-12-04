@@ -257,6 +257,7 @@ internal class EventSeriesService(
         Title = series.Title,
         Description = series.Description,
         StartTime = series.StartTime,
+        AllowSpectators = series.AllowSpectators,
         Date = date,
         SeriesSlotIndex = slotIndex,
         GroupId = series.GroupId
