@@ -157,6 +157,72 @@ public class EventSignupRepositoryTests
     }
 
     [Fact]
+    public async Task SetAvailabilityAsync_Spectator_OnEventThatDoesNotAllowIt_ThrowsAndWritesNoRow()
+    {
+        // Arrange
+        await using var context = CreateContext(nameof(SetAvailabilityAsync_Spectator_OnEventThatDoesNotAllowIt_ThrowsAndWritesNoRow));
+        await SeedEventAndUsersAsync(context, eventId: 1, userIds: [101]);
+        var repository = new EventSignupRepository(context, CreateMapper());
+
+        // Act
+        var act = () => repository.SetAvailabilityAsync(1, 101, VoteType.Spectator, TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("This event does not allow spectators.");
+        (await context.EventSignups.ToListAsync(TestContext.Current.CancellationToken)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SetAvailabilityAsync_Spectator_OnAllowingEvent_StoresSpectatorWithAnsweredStamp()
+    {
+        // Arrange
+        await using var context = CreateContext(nameof(SetAvailabilityAsync_Spectator_OnAllowingEvent_StoresSpectatorWithAnsweredStamp));
+        await SeedEventAndUsersAsync(context, eventId: 1, userIds: [101]);
+        (await context.Events.SingleAsync(e => e.Id == 1, TestContext.Current.CancellationToken)).AllowSpectators = true;
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repository = new EventSignupRepository(context, CreateMapper());
+
+        // Act
+        await repository.SetAvailabilityAsync(1, 101, VoteType.Spectator, TestContext.Current.CancellationToken);
+
+        // Assert
+        var persisted = await context.EventSignups.SingleAsync(es => es.EventId == 1 && es.UserId == 101, TestContext.Current.CancellationToken);
+        persisted.Availability.Should().Be((int)VoteType.Spectator);
+        persisted.CreatedAt.Should().NotBe(default);
+        persisted.UpdatedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task SetAvailabilityAsync_RetainedSpectator_OnSwitchedOffEvent_CanChangeToYes()
+    {
+        // Arrange: the member answered Spectator while the option was on, then the DM switched it off.
+        await using var context = CreateContext(nameof(SetAvailabilityAsync_RetainedSpectator_OnSwitchedOffEvent_CanChangeToYes));
+        await SeedEventAndUsersAsync(context, eventId: 1, userIds: [101]);
+        var createdAt = DateTime.UtcNow.AddDays(-2);
+        var answeredAt = DateTime.UtcNow.AddDays(-1);
+        context.EventSignups.Add(new EventSignupEntity
+        {
+            EventId = 1,
+            UserId = 101,
+            Availability = (int)VoteType.Spectator,
+            CreatedAt = createdAt,
+            UpdatedAt = answeredAt
+        });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repository = new EventSignupRepository(context, CreateMapper());
+
+        // Act
+        await repository.SetAvailabilityAsync(1, 101, VoteType.Yes, TestContext.Current.CancellationToken);
+
+        // Assert
+        var persisted = await context.EventSignups.SingleAsync(es => es.EventId == 1 && es.UserId == 101, TestContext.Current.CancellationToken);
+        persisted.Availability.Should().Be((int)VoteType.Yes);
+        persisted.CreatedAt.Should().Be(createdAt);
+        persisted.UpdatedAt.Should().BeAfter(answeredAt);
+    }
+
+    [Fact]
     public async Task AutomaticPassRow_ReadsAsNotAnswered_UntilSetAvailabilityAsyncTouchesIt()
     {
         // Arrange: insert a row directly with UpdatedAt left at null, standing in for a row an
