@@ -38,7 +38,7 @@ Requirements for the v9.0 milestone. Each maps to a roadmap phase.
 
 ### Calendar Events — Availability
 
-- [x] **EVTAVAIL-01**: On a One-Shot board, a player can optionally sign up to an event and record their availability as Yes, Maybe, or No — with no signup created unless they choose to
+- [x] **EVTAVAIL-01**: On a One-Shot board, a player can optionally sign up to an event and record their availability as Yes, Maybe, or No — with no signup created unless they choose to — *extended by Phase 104: on an event whose organiser allows spectators, a member can also answer Spectate; a spectator is listed apart from players and never counted as attending, and every other event keeps Yes, Maybe and No*
 - [x] **EVTAVAIL-02**: On a Campaign board, every board member is automatically signed up to each event with availability Yes, and opts out by changing their own answer to No rather than by removing the signup
 - [x] **EVTAVAIL-03**: A player can change their availability on an event at any time
 - [x] **EVTAVAIL-04**: A member who joins a Campaign board after events already exist is auto-signed-up to every event dated today or later, and a member who leaves has all of their event signups on that board removed — past and future, automatic and deliberate

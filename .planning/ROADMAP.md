@@ -2537,7 +2537,7 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-19 
 **Goal:** A member can answer an event as a spectator, a fourth choice beside Yes, Maybe and No, and the event's signup list shows spectators apart from players. Feature request from a board user relayed by the operator. Left to discuss-phase: whether spectators count in attendance totals and the availability overviews, whether the choice also applies to quest signups (where it would touch seats and the waitlist), and how the calendar feed labels a spectator answer.
 **Requirements**: TBD (CONTEXT decisions D-01..D-11 serve as each plan's requirements)
 **Depends on:** Phase 103
-**Plans:** 13/20 plans executed
+**Plans:** 14/20 plans executed
 
 Plans:
 
@@ -2597,7 +2597,7 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-11 
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
-- [ ] 104-14-PLAN.md — Event Details slice: Spectate button and badge, the four-button group in its own class, spectators apart in Who's Coming, empty states, retained line, approved copy, `event-details.css`, EVTAVAIL-01 note
+- [x] 104-14-PLAN.md — Event Details slice: Spectate button and badge, the four-button group in its own class, spectators apart in Who's Coming, empty states, retained line, approved copy, `event-details.css`, EVTAVAIL-01 note
 
 **Wave 15** *(blocked on Wave 14 completion)*
 
