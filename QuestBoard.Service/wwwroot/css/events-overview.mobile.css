@@ -6,6 +6,11 @@
  * five availability states and the attendance counts are the shared availability vocabulary in components.css.
  */
 @layer pages {
+  /* The legend labels sit at the label step; the Spectator entry is plain markup, so it takes the step from a class. */
+  .avail-legend-label {
+    font-size: var(--qb-text-sm);
+  }
+
   .avail-page-header {
     display: flex;
     justify-content: space-between;

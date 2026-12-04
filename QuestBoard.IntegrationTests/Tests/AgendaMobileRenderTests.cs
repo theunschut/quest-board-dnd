@@ -1,6 +1,7 @@
 using QuestBoard.Domain.Enums;
 using QuestBoard.IntegrationTests.Helpers;
 using System.Net;
+using System.Text.RegularExpressions;
 
 namespace QuestBoard.IntegrationTests.Tests;
 
@@ -57,7 +58,7 @@ public class AgendaMobileRenderTests(WebApplicationFactoryBase factory)
         }
     }
 
-    private async Task<int> SeedEventAsync(int groupId, string title, DateOnly date)
+    private async Task<int> SeedEventAsync(int groupId, string title, DateOnly date, bool allowSpectators = false)
     {
         await using var ctx = factory.Database.CreateContext();
         var newEvent = new EventEntity
@@ -65,6 +66,7 @@ public class AgendaMobileRenderTests(WebApplicationFactoryBase factory)
             Title = title,
             GroupId = groupId,
             Date = date,
+            AllowSpectators = allowSpectators,
             CreatedAt = DateTime.UtcNow
         };
         ctx.Events.Add(newEvent);
@@ -246,5 +248,55 @@ public class AgendaMobileRenderTests(WebApplicationFactoryBase factory)
         html.Should().Contain("All Boards Filtered Out");
         html.Should().Contain("Show All Boards");
         html.Should().NotContain("Mobile Filtered Out Session");
+    }
+
+    // The Spectator badge as the shared cell draws it, matched whitespace-tolerantly. A bare bg-info
+    // test would also match the Campaign board-type badge in the same row.
+    private static readonly Regex SpectatorBadge = new(
+        @"<span\s+class=""badge\s+bg-info""\s*>\s*<i\s+class=""fas\s+fa-eye\s+me-1""\s+aria-hidden=""true""\s*></i>\s*Spectator\s*</span>",
+        RegexOptions.Compiled);
+
+    // Both layouts draw every cell through the one shared partial, so a spectator reads the same on
+    // each. The viewer and one other member spectate on a Campaign board event. The row renders the
+    // chip three times: the viewer's own answer, the viewer's own roster entry and the other member's
+    // roster entry (the roster lists every member who answered, the viewer included). The Campaign
+    // badge shares the info blue and sits in the same row, told apart by its icon and word.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Agenda_SpectatorAnswer_RendersSpectatorCellBesideTheBoardBadge(bool mobile)
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        factory.TestGroupContext.ActiveGroupId = 1;
+
+        var (client, viewer) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "agenda_spectator_viewer", "agenda_spectator_viewer@example.com", name: "Agenda Spectator Viewer");
+        await SeedGroupAsync(2, "Spectator Campaign Board", BoardType.Campaign);
+        await SeedMembershipAsync(viewer.Id, 2);
+        var eventId = await SeedEventAsync(
+            2, "Spectator Campaign Session", DateOnly.FromDateTime(DateTime.Today).AddDays(1), allowSpectators: true);
+        await SeedSignupAsync(eventId, viewer.Id, VoteType.Spectator);
+
+        var (_, other) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "agenda_spectator_other", "agenda_spectator_other@example.com", name: "Agenda Spectator Other");
+        await SeedMembershipAsync(other.Id, 2);
+        await SeedSignupAsync(eventId, other.Id, VoteType.Spectator);
+
+        string html;
+        if (mobile)
+        {
+            html = (await GetMobileAsync(client, "/Agenda")).Html;
+        }
+        else
+        {
+            var response = await client.GetAsync("/Agenda", TestContext.Current.CancellationToken);
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        }
+
+        SpectatorBadge.Matches(html).Count.Should().Be(3);
+        html.Should().Contain("fa-book-open");
+        html.Should().Contain("Campaign");
+        html.Should().NotContain("avail-cell-empty");
     }
 }

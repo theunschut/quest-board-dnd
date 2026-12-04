@@ -51,6 +51,13 @@
                         @await Html.PartialAsync("_AvailabilityCell", AvailabilityCellState.UnconfirmedYes)
                         <small class="ms-2">Counted by default — not yet confirmed</small>
                     </div>
+                    @if (Model.ShowsSpectatorLegend)
+                    {
+                        <div class="d-flex align-items-center mb-2">
+                            @await Html.PartialAsync("_AvailabilityCell", AvailabilityCellState.Spectator)
+                            <span class="ms-2 avail-legend-label">Watching only — not counted as available</span>
+                        </div>
+                    }
                     <div class="d-flex align-items-center">
                         @await Html.PartialAsync("_AvailabilityCell", AvailabilityCellState.Empty)
                         <small class="ms-2">No signup for this event</small>

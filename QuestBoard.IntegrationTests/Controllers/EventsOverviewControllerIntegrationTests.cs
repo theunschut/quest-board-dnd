@@ -551,4 +551,45 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
         html.Should().NotContain(SpectatorLegendLabel);
         html.Should().Contain("No signup for this event");
     }
+
+    [Fact]
+    public async Task Index_MobileUserAgent_SpectatorAnswer_RendersSpectatorCellAndLegendEntry()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Mobile Spectator Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var memberId = await SeedMemberAsync("evtoverview_mobilespectator", "Mobile Spectator Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_mobilespectator_viewer", "evtoverview_mobilespectator_viewer@example.com");
+
+        var (response, html) = await GetMobileAsync(client, "/Events");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        html.Should().NotContain("avail-grid");
+        // One chip in the member's roster line and one in the legend collapse.
+        SpectatorBadge.Matches(html).Count.Should().Be(2);
+        Regex.Matches(html, SpectatorLegendLabel).Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Index_OptionSwitchedOff_RetainedSpectatorStillShowsAsSpectator()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Retained Spectator Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: false);
+        var memberId = await SeedMemberAsync("evtoverview_retained", "Retained Spectator Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_retained_viewer", "evtoverview_retained_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // The retained answer is a Spectator cell, and because a displayed row holds one the legend explains it.
+        SpectatorBadge.Matches(html).Count.Should().Be(2);
+        Regex.Matches(html, SpectatorLegendLabel).Count.Should().Be(1);
+    }
 }
