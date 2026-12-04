@@ -62,6 +62,11 @@
     color: var(--qb-fg);
   }
 
+  /* The legend labels sit at the label step; the Spectator entry is plain markup, so it takes the step from a class. */
+  .avail-legend-label {
+    font-size: var(--qb-text-sm);
+  }
+
   /* The whole row opens its event for a mouse; the title link in the first column is the keyboard path. */
   .avail-row-clickable {
     cursor: pointer;

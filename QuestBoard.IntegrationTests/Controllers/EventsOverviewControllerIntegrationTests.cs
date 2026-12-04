@@ -26,7 +26,8 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
     }
 
     private async Task<int> SeedEventAsync(
-        string title, DateOnly date, TimeOnly? startTime = null, DateTime? cancelledAt = null)
+        string title, DateOnly date, TimeOnly? startTime = null, DateTime? cancelledAt = null,
+        bool allowSpectators = false)
     {
         await using var ctx = factory.Database.CreateContext();
         var eventEntity = new EventEntity
@@ -36,12 +37,21 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
             Date = date,
             StartTime = startTime,
             CancelledAt = cancelledAt,
+            AllowSpectators = allowSpectators,
             CreatedAt = DateTime.UtcNow
         };
         ctx.Events.Add(eventEntity);
         await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         return eventEntity.Id;
     }
+
+    // The Spectator badge as the shared cell draws it: class list, icon and word, matched
+    // whitespace-tolerantly so a change of line breaks in the partial cannot break the facts.
+    private static readonly Regex SpectatorBadge = new(
+        @"<span\s+class=""badge\s+bg-info""\s*>\s*<i\s+class=""fas\s+fa-eye\s+me-1""\s+aria-hidden=""true""\s*></i>\s*Spectator\s*</span>",
+        RegexOptions.Compiled);
+
+    private const string SpectatorLegendLabel = "Watching only";
 
     // Seeds many events in a single context and one SaveChangesAsync, since seeding a
     // hundred-plus events one context at a time is slow enough to matter for a clamp test.
@@ -497,5 +507,48 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
         {
             factory.TestGroupContext.ActiveGroupId = 1;
         }
+    }
+
+    [Fact]
+    public async Task Index_SpectatorAnswer_RendersSpectatorCellAndLegendEntry()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Spectator Cell Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var memberId = await SeedMemberAsync("evtoverview_spectator", "Spectator Cell Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_spectator_viewer", "evtoverview_spectator_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        // One chip in the member's grid cell and one in the legend; never the dash for that member.
+        SpectatorBadge.Matches(html).Count.Should().Be(2);
+        Regex.Matches(html, SpectatorLegendLabel).Count.Should().Be(1);
+        html.Should().Contain("Watching only \u2014 not counted as available");
+    }
+
+    [Fact]
+    public async Task Index_BoardWithoutSpectators_LegendFollowsTheApprovedRule()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync("No Spectator Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)));
+        var memberId = await SeedMemberAsync("evtoverview_nospectator", "No Spectator Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Yes, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_nospectator_viewer", "evtoverview_nospectator_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // A board that never uses the option sees the page it always saw: the legend explains only
+        // what can be on screen.
+        SpectatorBadge.Matches(html).Count.Should().Be(0);
+        html.Should().NotContain(SpectatorLegendLabel);
+        html.Should().Contain("No signup for this event");
     }
 }
