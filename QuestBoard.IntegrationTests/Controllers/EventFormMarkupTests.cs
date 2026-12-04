@@ -147,6 +147,27 @@ public class EventFormMarkupTests(WebApplicationFactoryBase factory)
         AssertAllowSpectatorsRow(body, stored, EditSpectatorHelp);
     }
 
+    // The row sits directly under the description editor, ahead of the recurrence row, so it does not move when
+    // the recurrence section opens.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("phone")]
+    public async Task Create_AllowSpectatorsCheckbox_IsLabelledOffByDefaultAndPlaced(string layout)
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var client = await DungeonMasterAsync("evform_spectators_create_" + layout);
+
+        var body = await GetBodyAsync(client, "/Events/Create", layout == "phone" ? MobileUserAgent : DesktopUserAgent);
+
+        AssertAllowSpectatorsRow(body, isChecked: false, CreateSpectatorHelp);
+        var spectators = body.IndexOf("id=\"allowSpectators\"", StringComparison.Ordinal);
+        var recurrence = body.IndexOf("id=\"enableRecurrence\"", StringComparison.Ordinal);
+        var description = body.IndexOf("Description-help", StringComparison.Ordinal);
+        description.Should().BeGreaterThan(-1);
+        spectators.Should().BeGreaterThan(description, "the row sits under the description editor");
+        spectators.Should().BeLessThan(recurrence, "the row sits before the recurrence row");
+    }
+
     [Theory]
     [InlineData("desktop")]
     [InlineData("phone")]
