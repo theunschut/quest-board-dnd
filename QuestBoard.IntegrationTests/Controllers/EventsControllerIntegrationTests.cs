@@ -384,6 +384,43 @@ public class EventsControllerIntegrationTests(WebApplicationFactoryBase factory)
             .FirstOrDefaultAsync(es => es.EventId == eventId && es.UserId == userId, TestContext.Current.CancellationToken);
     }
 
+    // Reads an event back through the unfiltered seeding context, so an assertion on a stored
+    // value never depends on the request pipeline's own query filter.
+    private async Task<EventEntity> GetEventAsync(int eventId)
+    {
+        await using var ctx = factory.Database.CreateContext();
+        return await ctx.Events
+            .IgnoreQueryFilters()
+            .SingleAsync(e => e.Id == eventId, TestContext.Current.CancellationToken);
+    }
+
+    // The option a browser sends for a ticked checkbox: the box's own value followed by the
+    // hidden companion field that keeps an unticked box posting a value at all. A dictionary
+    // cannot hold the repeated key, so the body is built as a list of pairs.
+    [Fact]
+    public async Task Create_OneOff_WithAllowSpectatorsTicked_StoresTheOption()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_on", "event_dm_spectators_on@example.com", roles: ["DungeonMaster"]);
+        const string title = "Spectators Welcome Evening";
+
+        var body = new List<KeyValuePair<string, string>>
+        {
+            new("Title", title),
+            new("Date", DateTime.Today.ToString("yyyy-MM-dd")),
+            new("AllowSpectators", "true"),
+            new("AllowSpectators", "false")
+        };
+
+        var response = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(body),
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var stored = await GetEventAsync(await GetEventIdByTitleAsync(title));
+        stored.AllowSpectators.Should().BeTrue();
+    }
+
     [Fact]
     public async Task SetAvailability_OneShot_NoExistingRow_CreatesRowForActingUser()
     {

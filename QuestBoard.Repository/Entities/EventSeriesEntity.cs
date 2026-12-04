@@ -23,6 +23,10 @@ public class EventSeriesEntity : IEntity
     // A null start time means every generated occurrence runs all day.
     public TimeOnly? StartTime { get; set; }
 
+    // Off by default. When on, members may also answer as a spectator, who is listed apart
+    // from the players and is never counted as attending.
+    public bool AllowSpectators { get; set; }
+
     public DateOnly AnchorDate { get; set; }
 
     public int IntervalWeeks { get; set; }
