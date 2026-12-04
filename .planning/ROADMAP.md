@@ -2537,7 +2537,7 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-19 
 **Goal:** A member can answer an event as a spectator, a fourth choice beside Yes, Maybe and No, and the event's signup list shows spectators apart from players. Feature request from a board user relayed by the operator. Left to discuss-phase: whether spectators count in attendance totals and the availability overviews, whether the choice also applies to quest signups (where it would touch seats and the waitlist), and how the calendar feed labels a spectator answer.
 **Requirements**: TBD (CONTEXT decisions D-01..D-11 serve as each plan's requirements)
 **Depends on:** Phase 103
-**Plans:** 12/20 plans executed
+**Plans:** 13/20 plans executed
 
 Plans:
 
@@ -2593,7 +2593,7 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-11 
 
 **Wave 13** *(blocked on Wave 12 completion)*
 
-- [ ] 104-13-PLAN.md — Gate 1 local sheet with items 1 to 14 and the answer builder; Gate 1 (operator; item 1 amends D-06 only on an explicit yes; redraw loop)
+- [x] 104-13-PLAN.md — Gate 1 local sheet with items 1 to 14 and the answer builder; Gate 1 (operator; item 1 amends D-06 only on an explicit yes; redraw loop)
 
 **Wave 14** *(blocked on Wave 13 completion)*
 

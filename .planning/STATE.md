@@ -5,15 +5,15 @@ milestone_name: Rolling Improvements
 current_phase: 104
 current_phase_name: Spectator event signup
 status: executing
-stopped_at: Completed 104-12-PLAN.md
-last_updated: "2026-12-04T10:11:53.600Z"
+stopped_at: Completed 104-13-PLAN.md
+last_updated: "2026-12-04T10:59:46.520Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 104 execution started
 progress:
   total_phases: 33
   completed_phases: 28
   total_plans: 355
-  completed_plans: 338
+  completed_plans: 339
   percent: 85
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 ## Current Position
 
 Phase: 104 (Spectator event signup) — EXECUTING
-Plan: 13 of 20
+Plan: 14 of 20
 Status: Ready to execute
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
 Last activity: 2026-12-04 — Phase 104 execution started
@@ -204,6 +204,8 @@ v8.0's decision log has been archived — see `.planning/PROJECT.md` Key Decisio
 - [Phase 103]: [103-13] the reference hint on the error page takes the card colour (--qb-fg), not the muted tone, because the muted tone measured 4.25:1 over the lightest board pixel
 - [Phase 103]: [103-13] the error page's Log out form opts into the site script's submit lock (data-disable-on-submit); the lock is opt-in, not on every form
 - [Phase 104]: [104-05] signup creation is guarded once in PlayerSignupRepository.AddAsync, since a follow-up import bypasses the service
+- [Phase 104]: [104-13] Gate 1 item 1 = A (operator): on a phone, an event that allows spectators shows the four answer buttons as a two-by-two grid (Yes, Spectate / Maybe, No) with one column below 360px; this amends locked D-06 (full-width stack) with the operator's explicit consent
+- [Phase 104]: [104-13] Gate 1 item 9 = B (operator): the Spectating figure sits on its own line with the eye icon and no leading dot; this drops the dot from locked D-07's wording with the operator's explicit consent. Other Gate 1 items take their defaults (= recommendations)
 
 ### Roadmap Evolution
 
@@ -309,8 +311,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-12-04T10:11:53.555Z
-Stopped at: Completed 104-12-PLAN.md
+Last session: 2026-12-04T10:59:46.473Z
+Stopped at: Completed 104-13-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
