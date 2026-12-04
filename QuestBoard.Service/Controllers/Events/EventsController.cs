@@ -296,6 +296,7 @@ public class EventsController(
         existingEvent.Description = viewModel.Description;
         existingEvent.Date = viewModel.Date;
         existingEvent.StartTime = viewModel.StartTime;
+        existingEvent.AllowSpectators = viewModel.AllowSpectators;
 
         // The board is re-derived on every write rather than round-tripped through the form.
         existingEvent.GroupId = activeGroupId;
@@ -529,6 +530,14 @@ public class EventsController(
         if (!EventIsOnActiveBoard(existingEvent))
         {
             return NotFound();
+        }
+
+        // Hiding the Spectate button is not enforcement. While the option is off every spectator
+        // post is refused, including from a member who already spectates, so their stored answer
+        // stays untouched until they choose another one and they cannot come back to it.
+        if (availability == VoteType.Spectator && !existingEvent.AllowSpectators)
+        {
+            return BadRequest("Spectating is not allowed for this event any more. Choose Yes, Maybe or No instead.");
         }
 
         await eventSignupService.SetAvailabilityAsync(id, currentUser.Id, availability, token);

@@ -694,6 +694,7 @@ public class CalendarFeedWriterTests
     [InlineData(VoteType.Yes)]
     [InlineData(VoteType.Maybe)]
     [InlineData(VoteType.No)]
+    [InlineData(VoteType.Spectator)]
     public void Write_QuestSourcedEntry_NeverAppendsAnAnswerSuffix_ForAnyAvailabilityValue(VoteType availability)
     {
         // The availability answer belongs to one source, and the enum's default value (No) is a
@@ -708,12 +709,12 @@ public class CalendarFeedWriterTests
         body.Should().Contain("SUMMARY:[The Last Bastion] Session 12\r\n");
     }
 
-    // If VoteType ever grows a fourth member, this fails the suite rather than letting the
+    // If VoteType ever grows a fifth member, this fails the suite rather than letting the
     // theory above silently leave the new value unproven.
     [Fact]
     public void Write_QuestSourcedEntry_NoMarkerTheoryCoversEveryDeclaredAvailabilityValue()
     {
-        Enum.GetValues<VoteType>().Length.Should().Be(3);
+        Enum.GetValues<VoteType>().Length.Should().Be(4);
     }
 
     // --- Quest-source behaviour: identifier namespacing at a colliding numeric id ---

@@ -24,9 +24,9 @@ public class EventSignupEntity : IEntity
     [ForeignKey(nameof(UserId))]
     public virtual UserEntity User { get; set; } = null!;
 
-    // Stores the same three availability values used for quest date votes, where 0 is No,
-    // 1 is Maybe and 2 is Yes.
-    [Range(0, 2)]
+    // Stores the availability answer, where 0 is No, 1 is Maybe, 2 is Yes and 3 is Spectator,
+    // which only an event that allows spectators accepts.
+    [Range(0, 3)]
     public int Availability { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

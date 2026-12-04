@@ -12,7 +12,8 @@ public class VoteTypeExtensionsTests
     {
         [VoteType.No] = true,
         [VoteType.Maybe] = true,
-        [VoteType.Yes] = true
+        [VoteType.Yes] = true,
+        [VoteType.Spectator] = false
     };
 
     public static TheoryData<VoteType, bool> ExpectationRows()
@@ -39,6 +40,15 @@ public class VoteTypeExtensionsTests
         QuestVoteExpectation.Keys.Should().BeEquivalentTo(
             Enum.GetValues<VoteType>(),
             "a new VoteType member must be classified as a quest vote or not before it ships");
+    }
+
+    [Fact]
+    public void StoredValues_KeepTheirMeaning()
+    {
+        ((int)VoteType.No).Should().Be(0);
+        ((int)VoteType.Maybe).Should().Be(1);
+        ((int)VoteType.Yes).Should().Be(2);
+        ((int)VoteType.Spectator).Should().Be(3);
     }
 
     [Theory]
