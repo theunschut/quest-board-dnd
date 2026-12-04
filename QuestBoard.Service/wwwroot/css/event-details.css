@@ -15,6 +15,22 @@
     gap: var(--qb-space-sm);
   }
 
+  /* One line of 14px text under the status line, in the card colour: a reason, never a muted aside. */
+  .answer-note {
+    font-size: var(--qb-text-sm);
+    font-weight: var(--qb-weight-regular);
+    color: var(--qb-fg);
+  }
+
+  /* The spectators list: one name per line on the card's own surface; a long unbroken name wraps and never clips. */
+  .event-spectators li {
+    overflow-wrap: anywhere;
+  }
+
+  .event-spectators li + li {
+    margin-top: var(--qb-space-xs);
+  }
+
   /*
    * The page has no phone twin, so the phone layout of the answer controls is a width rule. The group takes the whole
    * line, under the Withdraw cell when there is one, as two equal columns in document order: Yes and Spectate on the

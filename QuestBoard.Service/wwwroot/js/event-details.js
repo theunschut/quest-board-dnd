@@ -40,7 +40,7 @@ function setAvailability(button) {
         'POST',
         { availability: button.dataset.answer },
         'Failed to set availability: ',
-        'An error occurred while setting availability.');
+        'Your answer was not saved. Check your connection and try again.');
 }
 
 function withdrawAvailability(button) {

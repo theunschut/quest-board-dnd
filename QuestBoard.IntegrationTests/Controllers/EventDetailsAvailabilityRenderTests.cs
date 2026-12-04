@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using QuestBoard.Domain.Enums;
 using QuestBoard.IntegrationTests.Helpers;
 using System.Net;
@@ -433,7 +434,7 @@ public class EventDetailsAvailabilityRenderTests(WebApplicationFactoryBase facto
         // Remove the spectator: the player now sees the empty line with the way forward.
         await using (var ctx = factory.Database.CreateContext())
         {
-            var row = ctx.Set<EventSignupEntity>().Single(x => x.EventId == eventId && x.Availability == (int)VoteType.Spectator);
+            var row = ctx.Set<EventSignupEntity>().IgnoreQueryFilters().Single(x => x.EventId == eventId && x.Availability == (int)VoteType.Spectator);
             row.Availability = (int)VoteType.No;
             await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
