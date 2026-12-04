@@ -123,6 +123,20 @@ internal class PlayerSignupRepository(QuestBoardContext dbContext, IMapper mappe
     }
 
     /// <inheritdoc/>
+    public override async Task AddAsync(PlayerSignup model, CancellationToken token = default)
+    {
+        // Every new signup is created here, whether from the open signup, joining a finalized
+        // quest or a follow-up's imported players, so this is where a date vote outside the
+        // quest answers is refused for all of them.
+        if (model.DateVotes?.Any(dv => dv.Vote is { } vote && !vote.IsQuestVote()) == true)
+        {
+            throw new ArgumentOutOfRangeException(nameof(model), "A quest date vote can only be Yes, Maybe or No.");
+        }
+
+        await base.AddAsync(model, token);
+    }
+
+    /// <inheritdoc/>
     public override async Task UpdateAsync(PlayerSignup model, CancellationToken token = default)
     {
         var entity = await DbSet

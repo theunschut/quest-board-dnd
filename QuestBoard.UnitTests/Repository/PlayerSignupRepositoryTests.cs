@@ -127,6 +127,66 @@ public class PlayerSignupRepositoryTests
             .LastVoteChangeTime.Should().BeNull();
     }
 
+    // -------------------------------------------------------------------
+    // AddAsync
+    // -------------------------------------------------------------------
+
+    [Fact]
+    public async Task AddAsync_DateVoteOutsideYesMaybeNo_ThrowsAndStoresNothing()
+    {
+        // Arrange
+        await using var context = CreateContext(nameof(AddAsync_DateVoteOutsideYesMaybeNo_ThrowsAndStoresNothing));
+        await SeedQuestAndUserAsync(context, questId: 1, playerId: 101);
+        context.Add(new ProposedDateEntity { Id = 5, QuestId = 1, Date = DateTime.UtcNow });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var player = await context.UserEntities.FirstAsync(u => u.Id == 101, TestContext.Current.CancellationToken);
+        var quest = await context.Quests.FirstAsync(q => q.Id == 1, TestContext.Current.CancellationToken);
+        var model = new QuestBoard.Domain.Models.QuestBoard.PlayerSignup
+        {
+            Player = new QuestBoard.Domain.Models.User { Id = player.Id, Name = player.Name, Email = player.Email },
+            Quest = new QuestBoard.Domain.Models.QuestBoard.Quest { Id = quest.Id, Title = quest.Title, Description = quest.Description },
+            DateVotes = [new QuestBoard.Domain.Models.QuestBoard.PlayerDateVote { ProposedDateId = 5, Vote = (VoteType)3 }]
+        };
+
+        var repository = new PlayerSignupRepository(context, CreateMapper());
+
+        // Act
+        var act = () => repository.AddAsync(model, TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        (await context.PlayerSignups.CountAsync(ps => ps.QuestId == 1, TestContext.Current.CancellationToken)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AddAsync_QuestDateVote_IsStored()
+    {
+        // Arrange
+        await using var context = CreateContext(nameof(AddAsync_QuestDateVote_IsStored));
+        await SeedQuestAndUserAsync(context, questId: 1, playerId: 101);
+        context.Add(new ProposedDateEntity { Id = 5, QuestId = 1, Date = DateTime.UtcNow });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var player = await context.UserEntities.FirstAsync(u => u.Id == 101, TestContext.Current.CancellationToken);
+        var quest = await context.Quests.FirstAsync(q => q.Id == 1, TestContext.Current.CancellationToken);
+        var model = new QuestBoard.Domain.Models.QuestBoard.PlayerSignup
+        {
+            Player = new QuestBoard.Domain.Models.User { Id = player.Id, Name = player.Name, Email = player.Email },
+            Quest = new QuestBoard.Domain.Models.QuestBoard.Quest { Id = quest.Id, Title = quest.Title, Description = quest.Description },
+            DateVotes = [new QuestBoard.Domain.Models.QuestBoard.PlayerDateVote { ProposedDateId = 5, Vote = VoteType.Maybe }]
+        };
+
+        var repository = new PlayerSignupRepository(context, CreateMapper());
+
+        // Act
+        await repository.AddAsync(model, TestContext.Current.CancellationToken);
+
+        // Assert
+        (await context.Set<PlayerDateVoteEntity>().Select(dv => dv.Vote).ToListAsync(TestContext.Current.CancellationToken))
+            .Should().Equal(1);
+    }
+
     [Fact]
     public async Task ChangeVoteAsync_AnyVote_SetsLastVoteChangeTimeToRecentNonNullValue()
     {

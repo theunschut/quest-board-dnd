@@ -47,6 +47,77 @@ public class QuestSpectatorVoteGuardTests : IClassFixture<WebApplicationFactoryB
         votes.Should().Equal(2);
     }
 
+    [Fact]
+    public async Task UpdateSignup_MaybeVote_IsStored()
+    {
+        // Arrange
+        var dm = await AuthenticationHelper.CreateTestUserAsync(_factory.Services, "guardupdm", "guardupdm@example.com");
+        var quest = await TestDataHelper.CreateTestQuestAsync(_factory.Services, dm.Id, "Guard update");
+        var date = await TestDataHelper.CreateProposedDateAsync(_factory.Services, quest.Id, DateTime.UtcNow.Date.AddDays(10));
+        var (client, player) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            _factory, "guardup", "guardup@example.com");
+        var signup = await TestDataHelper.CreatePlayerSignupAsync(_factory.Services, quest.Id, player.Id);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<QuestBoardContext>();
+            context.Set<PlayerDateVoteEntity>().Add(new PlayerDateVoteEntity
+            {
+                PlayerSignupId = signup.Id,
+                ProposedDateId = date.Id,
+                Vote = (int)VoteType.Yes
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["questId"] = quest.Id.ToString(),
+            ["dateVotes[0].ProposedDateId"] = date.Id.ToString(),
+            ["dateVotes[0].Vote"] = nameof(VoteType.Maybe)
+        });
+
+        // Act
+        var response = await client.PostAsync("/Quest/UpdateSignup", form, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.Found, HttpStatusCode.Redirect);
+        (await StoredVotesAsync(quest.Id, player.Id)).Should().Equal(1);
+    }
+
+    [Fact]
+    public async Task SignupPost_MaybeDateVote_CreatesTheSignup()
+    {
+        // Arrange
+        var dm = await AuthenticationHelper.CreateTestUserAsync(_factory.Services, "guardsigndm", "guardsigndm@example.com");
+        var quest = await TestDataHelper.CreateTestQuestAsync(_factory.Services, dm.Id, "Guard signup");
+        var date = await TestDataHelper.CreateProposedDateAsync(_factory.Services, quest.Id, DateTime.UtcNow.Date.AddDays(10));
+        var (client, player) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            _factory, "guardsign", "guardsign@example.com");
+
+        var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Id"] = "0",
+            ["Quest.Id"] = quest.Id.ToString(),
+            ["selectedRole"] = "0",
+            ["DateVotes[0].ProposedDateId"] = date.Id.ToString(),
+            ["DateVotes[0].Vote"] = nameof(VoteType.Maybe)
+        });
+
+        // Act
+        var response = await client.PostAsync("/Quest/Details", form, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.Found, HttpStatusCode.Redirect);
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<QuestBoardContext>();
+        var signups = await context.PlayerSignups
+            .IgnoreQueryFilters()
+            .Where(s => s.QuestId == quest.Id && s.PlayerId == player.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        signups.Should().ContainSingle();
+        (await StoredVotesAsync(quest.Id, player.Id)).Should().Equal(1);
+    }
+
     // A finalized quest, a proposed date on the finalized date and a selected Player-role signup
     // for an authenticated player client. The signup is already selected so the vote change does
     // not also run the seat-filling rewrite of the signup's votes, which is not what is pinned here.
