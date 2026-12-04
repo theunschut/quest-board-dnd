@@ -18,6 +18,10 @@ public class Event : IModel
     // A null start time means the event runs all day.
     public TimeOnly? StartTime { get; set; }
 
+    // Off by default. When on, members may also answer as a spectator, who is listed apart
+    // from the players and is never counted as attending.
+    public bool AllowSpectators { get; set; }
+
     public int? SeriesId { get; set; }
 
     // Identifies which slot of a repeating schedule produced this occurrence; stays null

@@ -200,7 +200,8 @@ public class ViewModelProfile : Profile
             .ForMember(dest => dest.EventId, opt => opt.MapFrom(src => src.Event.Id))
             .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Event.Title))
             .ForMember(dest => dest.Date, opt => opt.MapFrom(src => src.Event.Date))
-            .ForMember(dest => dest.StartTime, opt => opt.MapFrom(src => src.Event.StartTime));
+            .ForMember(dest => dest.StartTime, opt => opt.MapFrom(src => src.Event.StartTime))
+            .ForMember(dest => dest.AllowSpectators, opt => opt.MapFrom(src => src.Event.AllowSpectators));
 
         // AgendaRosterEntry to AgendaRosterEntryViewModel -- property names line up so no
         // member configuration is needed.

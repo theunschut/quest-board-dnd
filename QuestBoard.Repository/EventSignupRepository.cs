@@ -14,10 +14,21 @@ internal class EventSignupRepository(QuestBoardContext dbContext, IMapper mapper
     {
         // The ambient query filter scopes reads only, so an insert has to re-ask whether the
         // event belongs to the caller's board before it can write anything against it.
-        var eventExists = await DbContext.Events.AnyAsync(e => e.Id == eventId, token);
-        if (!eventExists)
+        var allowsSpectators = await DbContext.Events
+            .Where(e => e.Id == eventId)
+            .Select(e => (bool?)e.AllowSpectators)
+            .FirstOrDefaultAsync(token);
+        if (allowsSpectators is null)
         {
             throw new ArgumentException("Event not found", nameof(eventId));
+        }
+
+        // Whatever the caller, a spectator answer is only stored where the event allows it. A
+        // member who already holds one on an event it was later switched off for is not touched
+        // here: only a new spectator answer is refused, so they can still change it themselves.
+        if (availability == VoteType.Spectator && allowsSpectators == false)
+        {
+            throw new InvalidOperationException("This event does not allow spectators.");
         }
 
         var entity = await DbSet.FirstOrDefaultAsync(es => es.EventId == eventId && es.UserId == userId, token);

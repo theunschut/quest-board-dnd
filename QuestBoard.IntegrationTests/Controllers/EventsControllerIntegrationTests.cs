@@ -1,6 +1,7 @@
 using QuestBoard.Domain.Enums;
 using QuestBoard.IntegrationTests.Helpers;
 using System.Net;
+using System.Text.RegularExpressions;
 
 namespace QuestBoard.IntegrationTests.Controllers;
 
@@ -384,6 +385,185 @@ public class EventsControllerIntegrationTests(WebApplicationFactoryBase factory)
             .FirstOrDefaultAsync(es => es.EventId == eventId && es.UserId == userId, TestContext.Current.CancellationToken);
     }
 
+    // Reads an event back through the unfiltered seeding context, so an assertion on a stored
+    // value never depends on the request pipeline's own query filter.
+    private async Task<EventEntity> GetEventAsync(int eventId)
+    {
+        await using var ctx = factory.Database.CreateContext();
+        return await ctx.Events
+            .IgnoreQueryFilters()
+            .SingleAsync(e => e.Id == eventId, TestContext.Current.CancellationToken);
+    }
+
+    // The option a browser sends for a ticked checkbox: the box's own value followed by the
+    // hidden companion field that keeps an unticked box posting a value at all. A dictionary
+    // cannot hold the repeated key, so the body is built as a list of pairs.
+    [Fact]
+    public async Task Create_OneOff_WithAllowSpectatorsTicked_StoresTheOption()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_on", "event_dm_spectators_on@example.com", roles: ["DungeonMaster"]);
+        const string title = "Spectators Welcome Evening";
+
+        var body = new List<KeyValuePair<string, string>>
+        {
+            new("Title", title),
+            new("Date", DateTime.Today.ToString("yyyy-MM-dd")),
+            new("AllowSpectators", "true"),
+            new("AllowSpectators", "false")
+        };
+
+        var response = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(body),
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var stored = await GetEventAsync(await GetEventIdByTitleAsync(title));
+        stored.AllowSpectators.Should().BeTrue();
+    }
+
+    // An unticked box still posts the hidden companion, so the stored option must read off.
+    [Fact]
+    public async Task Create_OneOff_WithTheBoxUnticked_LeavesTheOptionOff()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_off", "event_dm_spectators_off@example.com", roles: ["DungeonMaster"]);
+        const string title = "Players Only Evening";
+
+        var body = new List<KeyValuePair<string, string>>
+        {
+            new("Title", title),
+            new("Date", DateTime.Today.ToString("yyyy-MM-dd")),
+            new("AllowSpectators", "false")
+        };
+
+        var response = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(body),
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var stored = await GetEventAsync(await GetEventIdByTitleAsync(title));
+        stored.AllowSpectators.Should().BeFalse();
+    }
+
+    // A post that never mentions the option, such as one from a form that does not show it
+    // yet, must store the safe default rather than failing or turning it on.
+    [Fact]
+    public async Task Create_OneOff_WithoutTheField_LeavesTheOptionOff()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_absent", "event_dm_spectators_absent@example.com", roles: ["DungeonMaster"]);
+        const string title = "Option Not Posted Evening";
+
+        var body = new List<KeyValuePair<string, string>>
+        {
+            new("Title", title),
+            new("Date", DateTime.Today.ToString("yyyy-MM-dd"))
+        };
+
+        var response = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(body),
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var stored = await GetEventAsync(await GetEventIdByTitleAsync(title));
+        stored.AllowSpectators.Should().BeFalse();
+    }
+
+    // The option belongs to the event, never to the board: two events on the same board hold
+    // their own values.
+    [Fact]
+    public async Task Create_TwoEventsOnOneBoard_EachKeepsItsOwnOption()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_two", "event_dm_spectators_two@example.com", roles: ["DungeonMaster"]);
+        const string openTitle = "Open To Spectators Evening";
+        const string closedTitle = "Closed To Spectators Evening";
+        var today = DateTime.Today.ToString("yyyy-MM-dd");
+
+        var openBody = new List<KeyValuePair<string, string>>
+        {
+            new("Title", openTitle),
+            new("Date", today),
+            new("AllowSpectators", "true"),
+            new("AllowSpectators", "false")
+        };
+        var closedBody = new List<KeyValuePair<string, string>>
+        {
+            new("Title", closedTitle),
+            new("Date", today),
+            new("AllowSpectators", "false")
+        };
+
+        var openResponse = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(openBody),
+            TestContext.Current.CancellationToken);
+        var closedResponse = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(closedBody),
+            TestContext.Current.CancellationToken);
+
+        openResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        closedResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var open = await GetEventAsync(await GetEventIdByTitleAsync(openTitle));
+        var closed = await GetEventAsync(await GetEventIdByTitleAsync(closedTitle));
+        open.GroupId.Should().Be(closed.GroupId);
+        open.AllowSpectators.Should().BeTrue();
+        closed.AllowSpectators.Should().BeFalse();
+    }
+
+    // The Edit form is where an organiser switches the option on and off. A ticked box posts true and then the
+    // hidden false; an unticked one posts the hidden false alone. A member's Spectate answer is posted as 3, the
+    // value the page sends, so the round trip proves the form's field is what the server's check reads.
+    [Fact]
+    public async Task Edit_TickingAllowSpectators_LetsMembersSpectate()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedGroupOneEventAsync("Spectator Option Round Trip", DateOnly.FromDateTime(DateTime.Today));
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_dm_spectators_edit", "event_dm_spectators_edit@example.com", roles: ["DungeonMaster"]);
+        var (memberClient, member) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "event_member_spectates", "event_member_spectates@example.com");
+
+        List<KeyValuePair<string, string>> EditBody(bool ticked)
+        {
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new("Id", eventId.ToString()),
+                new("Title", "Spectator Option Round Trip"),
+                new("Date", DateTime.Today.ToString("yyyy-MM-dd"))
+            };
+            if (ticked)
+                fields.Add(new("AllowSpectators", "true"));
+            fields.Add(new("AllowSpectators", "false"));
+            return fields;
+        }
+
+        Task<HttpResponseMessage> Spectate() => memberClient.PostAsync($"/Events/SetAvailability/{eventId}",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["availability"] = "3" }),
+            TestContext.Current.CancellationToken);
+
+        var ticked = await dmClient.PostAsync($"/Events/Edit/{eventId}", new FormUrlEncodedContent(EditBody(ticked: true)),
+            TestContext.Current.CancellationToken);
+
+        ticked.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await GetEventAsync(eventId)).AllowSpectators.Should().BeTrue();
+
+        var editPage = await dmClient.GetStringAsync($"/Events/Edit/{eventId}", TestContext.Current.CancellationToken);
+        Regex.IsMatch(editPage, "<input\\b(?=[^>]*type=\"checkbox\")(?=[^>]*id=\"allowSpectators\")(?=[^>]*checked=\"checked\")[^>]*>")
+            .Should().BeTrue("the next Edit shows the box ticked");
+
+        (await Spectate()).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await GetSignupAsync(eventId, member.Id))!.Availability.Should().Be((int)VoteType.Spectator);
+
+        var unticked = await dmClient.PostAsync($"/Events/Edit/{eventId}", new FormUrlEncodedContent(EditBody(ticked: false)),
+            TestContext.Current.CancellationToken);
+
+        unticked.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await GetEventAsync(eventId)).AllowSpectators.Should().BeFalse();
+
+        (await Spectate()).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await GetSignupAsync(eventId, member.Id))!.Availability.Should().Be((int)VoteType.Spectator);
+    }
+
     [Fact]
     public async Task SetAvailability_OneShot_NoExistingRow_CreatesRowForActingUser()
     {
@@ -490,6 +670,50 @@ public class EventsControllerIntegrationTests(WebApplicationFactoryBase factory)
 
         signups.Should().HaveCount(3);
         signups.Should().OnlyContain(s => s.Availability == (int)VoteType.Yes);
+        // An automatic row must never look like an answer someone actually gave.
+        signups.Should().OnlyContain(s => s.UpdatedAt == null);
+    }
+
+    [Fact]
+    public async Task Create_CampaignBoard_WithSpectatorsAllowed_AutoRowsStayUnconfirmedYes()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        factory.TestGroupContext.BoardType = BoardType.Campaign;
+
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "avail_campaign_spec_dm", "avail_campaign_spec_dm@example.com", roles: ["DungeonMaster"]);
+        var member2 = await AuthenticationHelper.CreateTestUserAsync(
+            factory.Services, "avail_campaign_spec_member2", "avail_campaign_spec_member2@example.com");
+        var member3 = await AuthenticationHelper.CreateTestUserAsync(
+            factory.Services, "avail_campaign_spec_member3", "avail_campaign_spec_member3@example.com");
+
+        await using (var seedCtx = factory.Database.CreateContext())
+        {
+            seedCtx.UserGroups.Add(new UserGroupEntity { UserId = member2.Id, GroupId = 1, GroupRole = (int)GroupRole.Player });
+            seedCtx.UserGroups.Add(new UserGroupEntity { UserId = member3.Id, GroupId = 1, GroupRole = (int)GroupRole.Player });
+            await seedCtx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var body = new List<KeyValuePair<string, string>>
+        {
+            new("Title", "Campaign Spectators Session"),
+            new("Date", DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")),
+            new("AllowSpectators", "true"),
+            new("AllowSpectators", "false")
+        };
+        var response = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(body),
+            TestContext.Current.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        var eventId = await GetEventIdByTitleAsync("Campaign Spectators Session");
+        await using var assertCtx = factory.Database.CreateContext();
+        var signups = assertCtx.EventSignups.IgnoreQueryFilters()
+            .Where(s => s.EventId == eventId)
+            .ToList();
+
+        signups.Should().HaveCount(3);
+        signups.Should().OnlyContain(s => s.Availability == (int)VoteType.Yes);
+        signups.Should().NotContain(s => s.Availability == (int)VoteType.Spectator);
         // An automatic row must never look like an answer someone actually gave.
         signups.Should().OnlyContain(s => s.UpdatedAt == null);
     }

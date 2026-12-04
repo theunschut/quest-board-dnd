@@ -175,7 +175,7 @@ public class EventSeriesServiceTests
         };
         var repository = Substitute.For<IEventSeriesRepository>();
         repository.GetSeriesAsync(1, Arg.Any<CancellationToken>()).Returns(series);
-        repository.SetTemplateAsync(1, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<TimeOnly?>(), Arg.Any<CancellationToken>())
+        repository.SetTemplateAsync(1, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<TimeOnly?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         var eligibleOccurrence = new Event
@@ -189,18 +189,18 @@ public class EventSeriesServiceTests
         };
         var eventRepository = Substitute.For<IEventRepository>();
         eventRepository.GetOccurrencesForSeriesAsync(1, Arg.Any<CancellationToken>()).Returns(new List<Event> { eligibleOccurrence });
-        eventRepository.ApplyTemplateToOccurrencesAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<TimeOnly?>(), Arg.Any<CancellationToken>())
+        eventRepository.ApplyTemplateToOccurrencesAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<TimeOnly?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(1);
 
         var service = CreateService(repository: repository, eventRepository: eventRepository, boardClock: boardClock);
 
         // Act
-        await service.ApplyTemplateToFutureAsync(1, editedEventId: 99, "New Title", "New Description", new TimeOnly(20, 0), TestContext.Current.CancellationToken);
+        await service.ApplyTemplateToFutureAsync(1, editedEventId: 99, "New Title", "New Description", new TimeOnly(20, 0), false, TestContext.Current.CancellationToken);
 
         // Assert
         await eventRepository.Received(1).ApplyTemplateToOccurrencesAsync(
             Arg.Is<IReadOnlyList<int>>(ids => ids.Count == 1 && ids[0] == 2),
-            "New Title", "New Description", new TimeOnly(20, 0), Arg.Any<CancellationToken>());
+            "New Title", "New Description", new TimeOnly(20, 0), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     // -------------------------------------------------------------------

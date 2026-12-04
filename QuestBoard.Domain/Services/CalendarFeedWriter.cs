@@ -261,16 +261,18 @@ internal class CalendarFeedWriter : ICalendarFeedWriter
         // before the availability switch is evaluated at all -- VoteType's default value is a
         // real answer (declined), not an absence, so an entry that never set it would otherwise
         // render a marker nobody chose. Within the event side, branches on Availability alone
-        // and deliberately does not consult HasAnswered. An automatically created board-wide
+        // and deliberately does not consult HasAnswered. The answer markers are maybe, declined
+        // and spectating, each for an answer someone chose. An automatically created board-wide
         // row is a Yes that nobody chose (HasAnswered == false for it), and every Yes -- chosen
         // or not -- renders with a plain title. This is an accepted cost, not an oversight:
-        // there is no third marker for the never-answered case -- a no answer marker was
-        // proposed and dropped, and no such literal appears here.
+        // there is no marker for the never-answered case -- a no answer marker was proposed and
+        // dropped, and no such literal appears here.
         var suffix = entry.Source == CalendarFeedSource.Event
             ? entry.Availability switch
             {
                 VoteType.Maybe => " (maybe)",
                 VoteType.No => " (declined)",
+                VoteType.Spectator => " (spectating)",
                 _ => string.Empty,
             }
             : string.Empty;

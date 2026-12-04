@@ -256,6 +256,11 @@ internal class QuestService(
     /// <inheritdoc/>
     public async Task ChangeVoteAsync(int questId, int playerSignupId, VoteType vote, int finalizedProposedDateId, CancellationToken token = default)
     {
+        if (!vote.IsQuestVote())
+        {
+            throw new ArgumentOutOfRangeException(nameof(vote), "A quest date vote can only be Yes, Maybe or No.");
+        }
+
         var seatFreed = await playerSignupRepository.ChangeVoteAsync(playerSignupId, finalizedProposedDateId, vote, token);
 
         if (vote == VoteType.Yes || vote == VoteType.Maybe)

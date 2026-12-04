@@ -26,7 +26,8 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
     }
 
     private async Task<int> SeedEventAsync(
-        string title, DateOnly date, TimeOnly? startTime = null, DateTime? cancelledAt = null)
+        string title, DateOnly date, TimeOnly? startTime = null, DateTime? cancelledAt = null,
+        bool allowSpectators = false)
     {
         await using var ctx = factory.Database.CreateContext();
         var eventEntity = new EventEntity
@@ -36,12 +37,27 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
             Date = date,
             StartTime = startTime,
             CancelledAt = cancelledAt,
+            AllowSpectators = allowSpectators,
             CreatedAt = DateTime.UtcNow
         };
         ctx.Events.Add(eventEntity);
         await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         return eventEntity.Id;
     }
+
+    // The Spectator badge as the shared cell draws it: class list, icon and word, matched
+    // whitespace-tolerantly so a change of line breaks in the partial cannot break the facts.
+    private static readonly Regex SpectatorBadge = new(
+        @"<span\s+class=""badge\s+bg-info""\s*>\s*<i\s+class=""fas\s+fa-eye\s+me-1""\s+aria-hidden=""true""\s*></i>\s*Spectator\s*</span>",
+        RegexOptions.Compiled);
+
+    private const string SpectatorLegendLabel = "Watching only";
+
+    // The Spectating figure in a count summary: its own element with the eye icon, the number and the word, and no
+    // leading separator. Whitespace-tolerant for the same reason as the badge above.
+    private static readonly Regex SpectatingFigure = new(
+        @"<span\s+class=""avail-count-detail\s+avail-count-spectating""\s*>\s*<i\s+class=""fas\s+fa-eye\s+me-1""\s+aria-hidden=""true""\s*></i>\s*(?<n>\d+)\s+Spectating\s*</span>",
+        RegexOptions.Compiled);
 
     // Seeds many events in a single context and one SaveChangesAsync, since seeding a
     // hundred-plus events one context at a time is slow enough to matter for a clamp test.
@@ -497,5 +513,239 @@ public class EventsOverviewControllerIntegrationTests(WebApplicationFactoryBase 
         {
             factory.TestGroupContext.ActiveGroupId = 1;
         }
+    }
+
+    [Fact]
+    public async Task Index_SpectatorAnswer_RendersSpectatorCellAndLegendEntry()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Spectator Cell Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var memberId = await SeedMemberAsync("evtoverview_spectator", "Spectator Cell Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_spectator_viewer", "evtoverview_spectator_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        // One chip in the member's grid cell and one in the legend; never the dash for that member.
+        SpectatorBadge.Matches(html).Count.Should().Be(2);
+        Regex.Matches(html, SpectatorLegendLabel).Count.Should().Be(1);
+        html.Should().Contain("Watching only \u2014 not counted as available");
+    }
+
+    [Fact]
+    public async Task Index_BoardWithoutSpectators_LegendFollowsTheApprovedRule()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync("No Spectator Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)));
+        var memberId = await SeedMemberAsync("evtoverview_nospectator", "No Spectator Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Yes, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_nospectator_viewer", "evtoverview_nospectator_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // A board that never uses the option sees the page it always saw: the legend explains only
+        // what can be on screen.
+        SpectatorBadge.Matches(html).Count.Should().Be(0);
+        html.Should().NotContain(SpectatorLegendLabel);
+        html.Should().Contain("No signup for this event");
+    }
+
+    [Fact]
+    public async Task Index_MobileUserAgent_SpectatorAnswer_RendersSpectatorCellAndLegendEntry()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Mobile Spectator Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var memberId = await SeedMemberAsync("evtoverview_mobilespectator", "Mobile Spectator Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_mobilespectator_viewer", "evtoverview_mobilespectator_viewer@example.com");
+
+        var (response, html) = await GetMobileAsync(client, "/Events");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        html.Should().NotContain("avail-grid");
+        // One chip in the member's roster line and one in the legend collapse.
+        SpectatorBadge.Matches(html).Count.Should().Be(2);
+        Regex.Matches(html, SpectatorLegendLabel).Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Index_OptionSwitchedOff_RetainedSpectatorStillShowsAsSpectator()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Retained Spectator Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: false);
+        var memberId = await SeedMemberAsync("evtoverview_retained", "Retained Spectator Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_retained_viewer", "evtoverview_retained_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // The retained answer is a Spectator cell, and because a displayed row holds one the legend explains it.
+        SpectatorBadge.Matches(html).Count.Should().Be(2);
+        Regex.Matches(html, SpectatorLegendLabel).Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Index_AllowingEvent_ShowsSpectatingFigure()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Spectating Figure Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var yesId = await SeedMemberAsync("evtoverview_sf_yes", "Figure Yes Member");
+        var maybeId = await SeedMemberAsync("evtoverview_sf_maybe", "Figure Maybe Member");
+        var spectatorId = await SeedMemberAsync("evtoverview_sf_spec", "Figure Spectator Member");
+        await SeedSignupAsync(eventId, yesId, VoteType.Yes, confirmed: true);
+        await SeedSignupAsync(eventId, maybeId, VoteType.Maybe, confirmed: true);
+        await SeedSignupAsync(eventId, spectatorId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_sf_viewer", "evtoverview_sf_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var figures = SpectatingFigure.Matches(html);
+        figures.Count.Should().Be(1);
+        figures[0].Groups["n"].Value.Should().Be("1");
+        figures[0].Value.Should().NotContain("&middot;").And.NotContain("\u00b7");
+        // The attending figures are the ones the same event shows without a spectator: the Spectator is neither a Yes
+        // nor a Maybe.
+        html.Should().Contain("<strong>1</strong> Yes");
+        html.Should().Contain("(1 confirmed)");
+        html.Should().Contain("1 Maybe");
+    }
+
+    [Fact]
+    public async Task Index_AllowingEventWithNoSpectators_ShowsZeroSpectating()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Zero Spectating Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var memberId = await SeedMemberAsync("evtoverview_zero_yes", "Zero Figure Member");
+        await SeedSignupAsync(eventId, memberId, VoteType.Yes, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_zero_viewer", "evtoverview_zero_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        var figures = SpectatingFigure.Matches(html);
+        figures.Count.Should().Be(1);
+        figures[0].Groups["n"].Value.Should().Be("0");
+        html.Should().Contain("<strong>1</strong> Yes");
+    }
+
+    [Fact]
+    public async Task Index_EventNotAllowingSpectators_ShowsNoSpectatingFigure()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "No Figure Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: false);
+        var yesId = await SeedMemberAsync("evtoverview_nf_yes", "No Figure Yes Member");
+        var maybeId = await SeedMemberAsync("evtoverview_nf_maybe", "No Figure Maybe Member");
+        var retainedId = await SeedMemberAsync("evtoverview_nf_spec", "No Figure Retained Member");
+        await SeedSignupAsync(eventId, yesId, VoteType.Yes, confirmed: true);
+        await SeedSignupAsync(eventId, maybeId, VoteType.Maybe, confirmed: true);
+        await SeedSignupAsync(eventId, retainedId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_nf_viewer", "evtoverview_nf_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // The retained answer still shows as a Spectator cell, but the event does not allow watching, so its summary
+        // carries no Spectating figure at all, not even a zero.
+        SpectatorBadge.Matches(html).Count.Should().Be(2);
+        html.Should().NotContain("avail-count-spectating");
+        html.Should().NotContain("Spectating");
+        html.Should().Contain("<strong>1</strong> Yes");
+        html.Should().Contain("(1 confirmed)");
+        html.Should().Contain("1 Maybe");
+    }
+
+    [Fact]
+    public async Task Index_BoardWithoutAllowingEvent_GridKeepsItsPlainColumnWidth()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Plain Width Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: false);
+        var yesId = await SeedMemberAsync("evtoverview_pw_yes", "Plain Width Yes Member");
+        var retainedId = await SeedMemberAsync("evtoverview_pw_spec", "Plain Width Retained Member");
+        await SeedSignupAsync(eventId, yesId, VoteType.Yes, confirmed: true);
+        await SeedSignupAsync(eventId, retainedId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_pw_viewer", "evtoverview_pw_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // No displayed row shows the Spectating figure, not even a retained Spectator on a switched-off event, so
+        // the grid is drawn exactly as it was before spectators existed.
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        html.Should().Contain("avail-grid");
+        html.Should().NotContain("avail-grid--spectating");
+    }
+
+    [Fact]
+    public async Task Index_BoardWithAllowingEvent_GridCarriesTheSpectatingModifier()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        await SeedEventAsync(
+            "Wide Width Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        await SeedEventAsync(
+            "Narrow Width Session", DateOnly.FromDateTime(DateTime.Today.AddDays(2)), allowSpectators: false);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_ww_viewer", "evtoverview_ww_viewer@example.com");
+
+        var response = await client.GetAsync("/Events", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Regex.Matches(html, @"<table\s+class=""[^""]*\bavail-grid\s+avail-grid--spectating\b[^""]*""").Count
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Index_MobileUserAgent_AllowingEvent_ShowsSpectatingFigure()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(
+            "Mobile Figure Session", DateOnly.FromDateTime(DateTime.Today.AddDays(1)), allowSpectators: true);
+        var firstId = await SeedMemberAsync("evtoverview_mf_one", "Mobile Figure Member One");
+        var secondId = await SeedMemberAsync("evtoverview_mf_two", "Mobile Figure Member Two");
+        await SeedSignupAsync(eventId, firstId, VoteType.Spectator, confirmed: true);
+        await SeedSignupAsync(eventId, secondId, VoteType.Spectator, confirmed: true);
+
+        var (client, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "evtoverview_mf_viewer", "evtoverview_mf_viewer@example.com");
+
+        var (response, html) = await GetMobileAsync(client, "/Events");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        html.Should().NotContain("avail-grid");
+        var figures = SpectatingFigure.Matches(html);
+        figures.Count.Should().Be(1);
+        figures[0].Groups["n"].Value.Should().Be("2");
+        // The figure sits inside the card's count summary, after the Maybe figure.
+        html.Should().MatchRegex(@"avail-count-summary[\s\S]*?Maybe[\s\S]*?avail-count-spectating");
     }
 }

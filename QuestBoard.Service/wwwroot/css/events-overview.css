@@ -44,6 +44,14 @@
   }
 
   /*
+   * The preferred width lets the Spectating figure drop to a second line as a whole instead of widening the pinned
+   * columns. Only a grid that shows the figure asks for it, so a board without spectators keeps its column as it was.
+   */
+  .avail-grid--spectating .avail-col-attendance {
+    width: 220px;
+  }
+
+  /*
    * The viewer's own column is one step lighter than its neighbours, so a player finds themselves in a wide grid
    * without the stable alphabetical order changing. The words "(you)" in the header are the cue that does not depend
    * on the tint. A row hover still tints the whole row, own column included, because the hover reads a different
@@ -60,6 +68,11 @@
   /* The sentence sits on a glass card, where the muted tone measures under 4.5:1 over the brightest board pixel. */
   .avail-empty-state .empty-state-text {
     color: var(--qb-fg);
+  }
+
+  /* The legend labels sit at the label step; the Spectator entry is plain markup, so it takes the step from a class. */
+  .avail-legend-label {
+    font-size: var(--qb-text-sm);
   }
 
   /* The whole row opens its event for a mouse; the title link in the first column is the keyboard path. */

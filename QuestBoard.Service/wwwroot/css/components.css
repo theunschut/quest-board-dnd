@@ -573,6 +573,15 @@
     font-weight: var(--qb-weight-strong);
   }
 
+  /*
+   * The Spectating figure is one unit (icon, number and word) on its own line after the detail line, so a narrow
+   * cell wraps it whole and never in the middle. It carries the detail class too and takes its size, weight and
+   * colour, on glass and on paper.
+   */
+  .avail-count-spectating {
+    white-space: nowrap;
+  }
+
   :is(.table, .agenda-row) .avail-cell-yes-muted {
     border-color: var(--qb-ink-muted);
   }

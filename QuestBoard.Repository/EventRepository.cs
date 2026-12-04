@@ -85,7 +85,7 @@ internal class EventRepository(QuestBoardContext dbContext, IMapper mapper) : Ba
     }
 
     /// <inheritdoc/>
-    public async Task<int> ApplyTemplateToOccurrencesAsync(IReadOnlyCollection<int> eventIds, string title, string? description, TimeOnly? startTime, CancellationToken token = default)
+    public async Task<int> ApplyTemplateToOccurrencesAsync(IReadOnlyCollection<int> eventIds, string title, string? description, TimeOnly? startTime, bool allowSpectators, CancellationToken token = default)
     {
         if (eventIds.Count == 0) return 0;
 
@@ -95,6 +95,7 @@ internal class EventRepository(QuestBoardContext dbContext, IMapper mapper) : Ba
             entity.Title = title;
             entity.Description = description;
             entity.StartTime = startTime;
+            entity.AllowSpectators = allowSpectators;
         }
 
         await DbContext.SaveChangesAsync(token);

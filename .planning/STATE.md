@@ -2,19 +2,19 @@
 gsd_state_version: 1.0
 milestone: v9.0
 milestone_name: Rolling Improvements
-current_phase: 103
-current_phase_name: Themed Error Pages
+current_phase: 104
+current_phase_name: Spectator event signup
 status: verifying
-stopped_at: Completed 103-18-PLAN.md
-last_updated: "2026-12-03T15:23:52.732Z"
-last_activity: 2026-12-03
-last_activity_desc: Phase 103 Gate 2 approved at v2; ready for the v6.6.0 release hand-off
+stopped_at: Completed 104-20-PLAN.md
+last_updated: "2026-12-04T12:39:27.949Z"
+last_activity: 2026-12-04
+last_activity_desc: Gate 2 approved; release hand-off v6.7.0
 progress:
   total_phases: 33
-  completed_phases: 28
+  completed_phases: 29
   total_plans: 355
-  completed_plans: 326
-  percent: 85
+  completed_plans: 346
+  percent: 88
 state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 ---
 
@@ -25,15 +25,15 @@ state_head: 33b56b8461999537961d294feaaf1ba792bcf51e
 See: .planning/PROJECT.md (updated 2026-10-21 — after Phase 93)
 
 **Core value:** The quest board must reliably let DMs post quests and players sign up — everything else enhances that loop.
-**Current focus:** Phase 103 — Themed Error Pages
+**Current focus:** Phase 104 — Spectator event signup
 
 ## Current Position
 
-Phase: 103 (Themed Error Pages) — all 18 plans executed; Gate 2 approved, ready for the v6.6.0 release
-Plan: 18 of 18
+Phase: 104 (Spectator event signup) — EXECUTION COMPLETE, awaiting release
+Plan: 20 of 20
 Status: Phase complete — ready for verification
 Not complete in this milestone: Phases 78, 79 and 90, and 98 onward.
-Last activity: 2026-12-03 — Phase 103 Gate 2 approved at v2 (v1 rejected the Go back keyboard gap, fixed in ce711a92/0da39eae/63a7cc57); 103-18 complete, release v6.6.0 via the PR the operator opens; next: /gsd-code-review 103 --fix, /gsd-validate-phase 103, /gsd-secure-phase 103
+Last activity: 2026-12-04 — Gate 2 approved with recommendations; release hand-off v6.7.0 (the operator opens the PR; no tag, merge or push by any plan). Next: /gsd-code-review 104 --fix, /gsd-validate-phase 104, /gsd-secure-phase 104, then the operator's UAT after deploy
 
 **Phases 96 and 97 complete 2026-11-13.** Shipped as v6.1.0 (PR #170) and v6.2.0 (PR #171); the post-deploy UAT items (96: 7, 97: 5) were confirmed by the operator against production ("i think everything works. so mark as completed").
 
@@ -114,6 +114,9 @@ introduced by Phase 87.
 | Phase 103 P11 | 80min | 3 tasks | 0 files |
 | Phase 103 P13 | 75min | 3 tasks | 9 files |
 | Phase 103 P17 | 35min | 3 tasks | 6 files |
+| Phase 104 P02 | 20min | 3 tasks | 0 files |
+| Phase 104 P03 | 35min | 3 tasks | 0 files |
+| Phase 104 P05 | 40min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -200,6 +203,9 @@ v8.0's decision log has been archived — see `.planning/PROJECT.md` Key Decisio
 - [Phase 103]: [103-12] Gate 1: phone layout approved (one full-width column, brand-only static bar, footer); no copy changes; all mocks at v1, answers in gate1/answers.json
 - [Phase 103]: [103-13] the reference hint on the error page takes the card colour (--qb-fg), not the muted tone, because the muted tone measured 4.25:1 over the lightest board pixel
 - [Phase 103]: [103-13] the error page's Log out form opts into the site script's submit lock (data-disable-on-submit); the lock is opt-in, not on every form
+- [Phase 104]: [104-05] signup creation is guarded once in PlayerSignupRepository.AddAsync, since a follow-up import bypasses the service
+- [Phase 104]: [104-13] Gate 1 item 1 = A (operator): on a phone, an event that allows spectators shows the four answer buttons as a two-by-two grid (Yes, Spectate / Maybe, No) with one column below 360px; this amends locked D-06 (full-width stack) with the operator's explicit consent
+- [Phase 104]: [104-13] Gate 1 item 9 = B (operator): the Spectating figure sits on its own line with the eye icon and no leading dot; this drops the dot from locked D-07's wording with the operator's explicit consent. Other Gate 1 items take their defaults (= recommendations)
 
 ### Roadmap Evolution
 
@@ -305,8 +311,8 @@ Items acknowledged and carried forward across milestone closes.
 
 ## Session Continuity
 
-Last session: 2026-12-03T15:23:52.690Z
-Stopped at: Completed 103-18-PLAN.md
+Last session: 2026-12-04T12:39:27.906Z
+Stopped at: Completed 104-20-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

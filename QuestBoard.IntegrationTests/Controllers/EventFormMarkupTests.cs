@@ -52,7 +52,7 @@ public class EventFormMarkupTests(WebApplicationFactoryBase factory)
 
     private static readonly Regex Tag = new("<[^>]+>", RegexOptions.Compiled);
 
-    private async Task<int> SeedEventAsync(bool inSeries)
+    private async Task<int> SeedEventAsync(bool inSeries, bool allowSpectators = false)
     {
         await using var ctx = factory.Database.CreateContext();
         var date = DateOnly.FromDateTime(DateTime.Today);
@@ -82,11 +82,90 @@ public class EventFormMarkupTests(WebApplicationFactoryBase factory)
             Date = date,
             SeriesId = seriesId,
             SeriesSlotIndex = inSeries ? 0 : null,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            AllowSpectators = allowSpectators
         };
         ctx.Events.Add(eventEntity);
         await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         return eventEntity.Id;
+    }
+
+    private const string CreateSpectatorHelp =
+        "Members can answer Spectate as well as Yes, Maybe or No. Spectators are listed apart from players and are not counted as Yes.";
+
+    private const string EditSpectatorHelp =
+        CreateSpectatorHelp + " Turning this off later keeps the spectators who already answered.";
+
+    // Asserts the Allow spectators row: a labelled checkbox that carries its own id, is described by its help
+    // text and ships the hidden companion that makes an unticked box post false.
+    private static void AssertAllowSpectatorsRow(string body, bool isChecked, string helpText)
+    {
+        var inputs = Regex.Matches(body, @"<input\b[^>]*>")
+            .Select(m => m.Value)
+            .Where(tag => tag.Contains("name=\"AllowSpectators\"", StringComparison.Ordinal))
+            .ToList();
+
+        var checkbox = inputs.Should().ContainSingle(tag => tag.Contains("type=\"checkbox\"", StringComparison.Ordinal)).Subject;
+        checkbox.Should().Contain("id=\"allowSpectators\"");
+        checkbox.Should().Contain("value=\"true\"");
+        checkbox.Should().Contain("aria-describedby=\"allowSpectatorsHelp\"");
+        checkbox.Should().Contain("class=\"form-check-input\"");
+        if (isChecked)
+            checkbox.Should().Contain("checked=\"checked\"");
+        else
+            checkbox.Should().NotContain("checked");
+
+        inputs.Should().ContainSingle(tag =>
+            tag.Contains("type=\"hidden\"", StringComparison.Ordinal) && tag.Contains("value=\"false\"", StringComparison.Ordinal),
+            "an unticked box has to post false");
+
+        var label = Regex.Match(body, @"<label\b[^>]*>\s*Allow spectators\s*</label>");
+        label.Success.Should().BeTrue("the checkbox has a visible label");
+        label.Value.Should().Contain("for=\"allowSpectators\"", "clicking the label has to toggle the checkbox and name it");
+        label.Value.Should().Contain("class=\"form-check-label\"");
+        body.Should().NotContain("for=\"AllowSpectators\"", "no input carries that id");
+
+        var help = Regex.Match(body, "<div\\b[^>]*id=\"allowSpectatorsHelp\"[^>]*>(?<inner>.*?)</div>", RegexOptions.Singleline);
+        help.Success.Should().BeTrue("the checkbox is described by help text");
+        help.Value.Should().Contain("class=\"form-text\"");
+        System.Net.WebUtility.HtmlDecode(help.Groups["inner"].Value).Trim().Should().Be(helpText);
+    }
+
+    [Theory]
+    [InlineData("desktop", true)]
+    [InlineData("desktop", false)]
+    [InlineData("phone", true)]
+    [InlineData("phone", false)]
+    public async Task Edit_AllowSpectatorsCheckbox_IsLabelledAndReflectsTheStoredValue(string layout, bool stored)
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var eventId = await SeedEventAsync(inSeries: false, allowSpectators: stored);
+        var client = await DungeonMasterAsync($"evform_spectators_edit_{layout}_{stored}");
+
+        var body = await GetBodyAsync(client, $"/Events/Edit/{eventId}", layout == "phone" ? MobileUserAgent : DesktopUserAgent);
+
+        AssertAllowSpectatorsRow(body, stored, EditSpectatorHelp);
+    }
+
+    // The row sits directly under the description editor, ahead of the recurrence row, so it does not move when
+    // the recurrence section opens.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("phone")]
+    public async Task Create_AllowSpectatorsCheckbox_IsLabelledOffByDefaultAndPlaced(string layout)
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        var client = await DungeonMasterAsync("evform_spectators_create_" + layout);
+
+        var body = await GetBodyAsync(client, "/Events/Create", layout == "phone" ? MobileUserAgent : DesktopUserAgent);
+
+        AssertAllowSpectatorsRow(body, isChecked: false, CreateSpectatorHelp);
+        var spectators = body.IndexOf("id=\"allowSpectators\"", StringComparison.Ordinal);
+        var recurrence = body.IndexOf("id=\"enableRecurrence\"", StringComparison.Ordinal);
+        var description = body.IndexOf("Description-help", StringComparison.Ordinal);
+        description.Should().BeGreaterThan(-1);
+        spectators.Should().BeGreaterThan(description, "the row sits under the description editor");
+        spectators.Should().BeLessThan(recurrence, "the row sits before the recurrence row");
     }
 
     [Theory]

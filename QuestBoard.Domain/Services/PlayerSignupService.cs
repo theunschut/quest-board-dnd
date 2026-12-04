@@ -1,4 +1,5 @@
 using AutoMapper;
+using QuestBoard.Domain.Extensions;
 using QuestBoard.Domain.Interfaces;
 using QuestBoard.Domain.Models.QuestBoard;
 
@@ -20,6 +21,11 @@ internal class PlayerSignupService(IPlayerSignupRepository repository, IMapper m
         if (playerSignup.Role == QuestBoard.Domain.Enums.SignupRole.Spectator)
         {
             throw new InvalidOperationException("Spectators cannot vote on dates");
+        }
+
+        if (dateVotes.Any(dv => dv.Vote is { } vote && !vote.IsQuestVote()))
+        {
+            throw new ArgumentOutOfRangeException(nameof(dateVotes), "A quest date vote can only be Yes, Maybe or No.");
         }
 
         // Replace date votes on the domain model

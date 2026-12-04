@@ -507,6 +507,32 @@ public class CalendarFeedWriterTests
     }
 
     [Fact]
+    public void Write_SpectatorAnswer_AppendsSpectatingSuffix()
+    {
+        var entry = MakeEntry(new DateOnly(2026, 9, 20), new TimeOnly(19, 0), availability: VoteType.Spectator);
+
+        var body = Writer.Write([entry], "My Calendar", AmsterdamZone);
+
+        var summary = ExtractFoldedProperty(body, "SUMMARY:")["SUMMARY:".Length..];
+        UnescapeText(summary).Should().Be("[The Last Bastion] Session 12 (spectating)");
+    }
+
+    [Fact]
+    public void Write_SpectatorAnswer_DiffersFromAYesEntryOnlyInTheSummary()
+    {
+        var yesEntry = MakeEntry(new DateOnly(2026, 9, 20), new TimeOnly(19, 0), availability: VoteType.Yes, sequence: 4);
+        var spectatorEntry = MakeEntry(new DateOnly(2026, 9, 20), new TimeOnly(19, 0), availability: VoteType.Spectator, sequence: 4);
+
+        var yesLines = Writer.Write([yesEntry], "My Calendar", AmsterdamZone).Replace("\r\n ", string.Empty).Split("\r\n");
+        var spectatorLines = Writer.Write([spectatorEntry], "My Calendar", AmsterdamZone).Replace("\r\n ", string.Empty).Split("\r\n");
+
+        spectatorLines.Length.Should().Be(yesLines.Length);
+        var differing = Enumerable.Range(0, yesLines.Length).Where(i => yesLines[i] != spectatorLines[i]).ToList();
+        differing.Should().ContainSingle();
+        yesLines[differing[0]].Should().StartWith("SUMMARY:");
+    }
+
+    [Fact]
     public void Write_Summary_OpensWithBoardNameBracket()
     {
         var entry = MakeEntry(new DateOnly(2026, 9, 20), new TimeOnly(19, 0));
@@ -694,6 +720,7 @@ public class CalendarFeedWriterTests
     [InlineData(VoteType.Yes)]
     [InlineData(VoteType.Maybe)]
     [InlineData(VoteType.No)]
+    [InlineData(VoteType.Spectator)]
     public void Write_QuestSourcedEntry_NeverAppendsAnAnswerSuffix_ForAnyAvailabilityValue(VoteType availability)
     {
         // The availability answer belongs to one source, and the enum's default value (No) is a
@@ -708,12 +735,12 @@ public class CalendarFeedWriterTests
         body.Should().Contain("SUMMARY:[The Last Bastion] Session 12\r\n");
     }
 
-    // If VoteType ever grows a fourth member, this fails the suite rather than letting the
+    // If VoteType ever grows a fifth member, this fails the suite rather than letting the
     // theory above silently leave the new value unproven.
     [Fact]
     public void Write_QuestSourcedEntry_NoMarkerTheoryCoversEveryDeclaredAvailabilityValue()
     {
-        Enum.GetValues<VoteType>().Length.Should().Be(3);
+        Enum.GetValues<VoteType>().Length.Should().Be(4);
     }
 
     // --- Quest-source behaviour: identifier namespacing at a colliding numeric id ---

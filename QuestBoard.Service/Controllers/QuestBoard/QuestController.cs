@@ -456,6 +456,14 @@ public class QuestController(
             return RedirectToAction("Details", new { id = questId });
         }
 
+        // A quest date vote is Yes, Maybe or No; an answer that only events accept is refused here
+        // before any signup is built.
+        if (signup.DateVotes.Any(v => v.Vote.HasValue && !v.Vote.Value.IsQuestVote()))
+        {
+            TempData["Error"] = "A date vote can only be Yes, Maybe or No.";
+            return RedirectToAction("Details", new { id = questId });
+        }
+
         // Build the signup from the few values the form is meant to supply. Binding the posted
         // object wholesale would let a crafted request pre-select itself onto the roster, backdate
         // its place in the queue, attach an unsaved character graph that skips the character
@@ -580,6 +588,11 @@ public class QuestController(
             return BadRequest("You are not signed up for this quest.");
         }
 
+        if (dateVotes.Any(v => v.Vote.HasValue && !v.Vote.Value.IsQuestVote()))
+        {
+            return BadRequest("Invalid vote value.");
+        }
+
         // Update the player's date votes
         await playerSignupService.UpdatePlayerDateVotesAsync(playerSignup.Id, dateVotes);
 
@@ -678,7 +691,7 @@ public class QuestController(
             return BadRequest("You are not signed up for this quest.");
         }
 
-        if (!Enum.IsDefined(typeof(VoteType), vote))
+        if (!Enum.IsDefined(typeof(VoteType), vote) || !vote.IsQuestVote())
         {
             return BadRequest("Invalid vote value.");
         }

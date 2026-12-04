@@ -184,6 +184,7 @@ public class EventsController(
             Title = viewModel.Title,
             Description = viewModel.Description,
             StartTime = viewModel.StartTime,
+            AllowSpectators = viewModel.AllowSpectators,
             AnchorDate = viewModel.Date,
             IntervalWeeks = viewModel.IntervalWeeks,
             // Normalized through FormatMask so the persisted form is canonical regardless of
@@ -296,6 +297,7 @@ public class EventsController(
         existingEvent.Description = viewModel.Description;
         existingEvent.Date = viewModel.Date;
         existingEvent.StartTime = viewModel.StartTime;
+        existingEvent.AllowSpectators = viewModel.AllowSpectators;
 
         // The board is re-derived on every write rather than round-tripped through the form.
         existingEvent.GroupId = activeGroupId;
@@ -312,11 +314,12 @@ public class EventsController(
                 return BadRequest();
             }
 
-            // Only the title, description and start time propagate forward. The edited
-            // occurrence's own date is never pushed onto its siblings, because moving one
-            // session must never drag the rest of the series with it.
+            // Only the title, description, start time and whether spectators are allowed
+            // propagate forward. The edited occurrence's own date is never pushed onto its
+            // siblings, because moving one session must never drag the rest of the series
+            // with it.
             await eventSeriesService.ApplyTemplateToFutureAsync(
-                existingEvent.SeriesId.Value, id, viewModel.Title, viewModel.Description, viewModel.StartTime, token);
+                existingEvent.SeriesId.Value, id, viewModel.Title, viewModel.Description, viewModel.StartTime, viewModel.AllowSpectators, token);
 
             TempData["Success"] = "This event and all future sessions in the series were updated.";
         }
@@ -493,6 +496,9 @@ public class EventsController(
     private bool EventIsOnActiveBoard(Event candidate) =>
         activeGroupContext.ActiveGroupId is { } groupId && candidate.GroupId == groupId;
 
+    private const string SpectatingRefusedMessage =
+        "Spectating is not allowed for this event any more. Choose Yes, Maybe or No instead.";
+
     // A player changes their own answer and nobody else's, on either board type, with no
     // Dungeon Master override -- the acting user comes only from currentUser.Id and there is
     // deliberately no user id, member id or signup id parameter on this action.
@@ -531,7 +537,24 @@ public class EventsController(
             return NotFound();
         }
 
-        await eventSignupService.SetAvailabilityAsync(id, currentUser.Id, availability, token);
+        // Hiding the Spectate button is not enforcement. While the option is off every spectator
+        // post is refused, including from a member who already spectates, so their stored answer
+        // stays untouched until they choose another one and they cannot come back to it.
+        if (availability == VoteType.Spectator && !existingEvent.AllowSpectators)
+        {
+            return BadRequest(SpectatingRefusedMessage);
+        }
+
+        try
+        {
+            await eventSignupService.SetAvailabilityAsync(id, currentUser.Id, availability, token);
+        }
+        catch (InvalidOperationException) when (availability == VoteType.Spectator)
+        {
+            // The option was switched off between the check above and the write, which the
+            // repository re-checks; answer exactly as the check above would have.
+            return BadRequest(SpectatingRefusedMessage);
+        }
 
         return Ok();
     }

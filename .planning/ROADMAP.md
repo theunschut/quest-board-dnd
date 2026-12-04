@@ -2537,7 +2537,7 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-19 
 **Goal:** A member can answer an event as a spectator, a fourth choice beside Yes, Maybe and No, and the event's signup list shows spectators apart from players. Feature request from a board user relayed by the operator. Left to discuss-phase: whether spectators count in attendance totals and the availability overviews, whether the choice also applies to quest signups (where it would touch seats and the waitlist), and how the calendar feed labels a spectator answer.
 **Requirements**: TBD (CONTEXT decisions D-01..D-11 serve as each plan's requirements)
 **Depends on:** Phase 103
-**Plans:** 20 plans
+**Plans:** 20/20 plans executed
 
 Plans:
 
@@ -2545,80 +2545,80 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-11 
 
 **Wave 1**
 
-- [ ] 104-01-PLAN.md — Opening operator checkpoint: phase 103 finished in this checkout, SQL Server at 1433, ports 8360/8361, p104 fixtures and the review tooling approved in one message; scratch root with forced email suppression; both-layout capture tracer; every planning-time baseline re-taken; begin-phase
+- [x] 104-01-PLAN.md — Opening operator checkpoint: phase 103 finished in this checkout, SQL Server at 1433, ports 8360/8361, p104 fixtures and the review tooling approved in one message; scratch root with forced email suppression; both-layout capture tracer; every planning-time baseline re-taken; begin-phase
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 104-02-PLAN.md — p104 players-only fixtures through the app's forms and answer buttons: four P104 boards, 27 p104 accounts, the events and answers the BEFORE captures need
+- [x] 104-02-PLAN.md — p104 players-only fixtures through the app's forms and answer buttons: four P104 boards, 27 p104 accounts, the events and answers the BEFORE captures need
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 104-03-PLAN.md — Frozen baseline on 8361, the manifest of every page and state, BEFORE on desktop 1440/1024/320 and phone 390, the answer row measured, the starting test inventory
+- [x] 104-03-PLAN.md — Frozen baseline on 8361, the manifest of every page and state, BEFORE on desktop 1440/1024/320 and phone 390, the answer row measured, the starting test inventory
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 104-04-PLAN.md — The "Allow spectators" option stored: `AllowSpectators` on events and series, the `AddEventSpectators` migration backfilled off, Create persistence facts
+- [x] 104-04-PLAN.md — The "Allow spectators" option stored: `AllowSpectators` on events and series, the `AddEventSpectators` migration backfilled off, Create persistence facts
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 104-05-PLAN.md — Quest containment below the controller: `IsQuestVote` with its tripwire, and domain and repository backstops on every quest date-vote write, signup creation included
+- [x] 104-05-PLAN.md — Quest containment below the controller: `IsQuestVote` with its tripwire, and domain and repository backstops on every quest date-vote write, signup creation included
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 104-06-PLAN.md — `VoteType.Spectator`, the two tripwire extensions, Edit copying the option, the `SetAvailability` refusal (facts post the numeric 3 the page sends), the retained spectator, and the three quest controller guards
+- [x] 104-06-PLAN.md — `VoteType.Spectator`, the two tripwire extensions, Edit copying the option, the `SetAvailability` refusal (facts post the numeric 3 the page sends), the retained spectator, and the three quest controller guards
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 104-07-PLAN.md — Repository backstop for the spectator answer; campaign rows stay unconfirmed Yes; a board move keeps the option and the answers
+- [x] 104-07-PLAN.md — Repository backstop for the spectator answer; campaign rows stay unconfirmed Yes; a board move keeps the option and the answers
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 104-08-PLAN.md — Overview data: the Spectator cell state with its classification tripwire, `SpectatorCount`, and `AllowSpectators` on the row view model (no view change)
+- [x] 104-08-PLAN.md — Overview data: the Spectator cell state with its classification tripwire, `SpectatorCount`, and `AllowSpectators` on the row view model (no view change)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 104-09-PLAN.md — Calendar feed: the " (spectating)" title suffix, nothing else about the entry changes
+- [x] 104-09-PLAN.md — Calendar feed: the " (spectating)" title suffix, nothing else about the entry changes
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
-- [ ] 104-10-PLAN.md — Recurring series carry the option on create, first pass, top-up and "this and future" edits
+- [x] 104-10-PLAN.md — Recurring series carry the option on create, first pass, top-up and "this and future" edits
 
 **Wave 11** *(blocked on Wave 10 completion)*
 
-- [ ] 104-11-PLAN.md — Spectator fixtures through the app's own Edit and answer endpoints: allow flags, 0/1/3/12 spectators, the longest summary, the option switched off with spectators kept
+- [x] 104-11-PLAN.md — Spectator fixtures through the app's own Edit and answer endpoints: allow flags, 0/1/3/12 spectators, the longest summary, the option switched off with spectators kept
 
 **Wave 12** *(blocked on Wave 11 completion)*
 
-- [ ] 104-12-PLAN.md — Gate 1 mockups m1 to m12 from real fixture renders, desktop and phone beside BEFORE, every Gate 1 option drawn, scanned and look-checked
+- [x] 104-12-PLAN.md — Gate 1 mockups m1 to m12 from real fixture renders, desktop and phone beside BEFORE, every Gate 1 option drawn, scanned and look-checked
 
 **Wave 13** *(blocked on Wave 12 completion)*
 
-- [ ] 104-13-PLAN.md — Gate 1 local sheet with items 1 to 14 and the answer builder; Gate 1 (operator; item 1 amends D-06 only on an explicit yes; redraw loop)
+- [x] 104-13-PLAN.md — Gate 1 local sheet with items 1 to 14 and the answer builder; Gate 1 (operator; item 1 amends D-06 only on an explicit yes; redraw loop)
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
-- [ ] 104-14-PLAN.md — Event Details slice: Spectate button and badge, the four-button group in its own class, spectators apart in Who's Coming, empty states, retained line, approved copy, `event-details.css`, EVTAVAIL-01 note
+- [x] 104-14-PLAN.md — Event Details slice: Spectate button and badge, the four-button group in its own class, spectators apart in Who's Coming, empty states, retained line, approved copy, `event-details.css`, EVTAVAIL-01 note
 
 **Wave 15** *(blocked on Wave 14 completion)*
 
-- [ ] 104-15-PLAN.md — Board Availability and My Agenda slice: the Spectator cell through the shared partial on both layouts, the legend per item 8, item 12's columns, item 11's render facts
+- [x] 104-15-PLAN.md — Board Availability and My Agenda slice: the Spectator cell through the shared partial on both layouts, the legend per item 8, item 12's columns, item 11's render facts
 
 **Wave 16** *(blocked on Wave 15 completion)*
 
-- [ ] 104-16-PLAN.md — Board Availability slice: the "· N Spectating" figure per item 9, the attendance width and the phone summary cap
+- [x] 104-16-PLAN.md — Board Availability slice: the "· N Spectating" figure per item 9, the attendance width and the phone summary cap
 
 **Wave 17** *(blocked on Wave 16 completion)*
 
-- [ ] 104-17-PLAN.md — Create and Edit slice: the "Allow spectators" row per item 10 with its help text, desktop and phone
+- [x] 104-17-PLAN.md — Create and Edit slice: the "Allow spectators" row per item 10 with its help text, desktop and phone
 
 **Wave 18** *(blocked on Wave 17 completion)*
 
-- [ ] 104-18-PLAN.md — Closing guards: planning references, inline code and token-only sheets with self-tests, the vendor-utility trap, quest and feed paths as decided, untouched shared files, no test deleted
+- [x] 104-18-PLAN.md — Closing guards: planning references, inline code and token-only sheets with self-tests, the vendor-utility trap, quest and feed paths as decided, untouched shared files, no test deleted
 
 **Wave 19** *(blocked on Wave 18 completion)*
 
-- [ ] 104-19-PLAN.md — Closing sweep: final AFTER of every row on both layouts against BEFORE, the accessibility bar, zero-difference checks, the live click-through, deferred items
+- [x] 104-19-PLAN.md — Closing sweep: final AFTER of every row on both layouts against BEFORE, the accessibility bar, zero-difference checks, the live click-through, deferred items
 
 **Wave 20** *(blocked on Wave 19 completion)*
 
-- [ ] 104-20-PLAN.md — Gate 2 local sheet with every pair and residual (the Spectate boundary accept among them); Gate 2 (operator, gap-closure loop); minor release hand-off, provisionally v6.7.0, with no PR, tag or merge by any plan
+- [x] 104-20-PLAN.md — Gate 2 local sheet with every pair and residual (the Spectate boundary accept among them); Gate 2 (operator, gap-closure loop); minor release hand-off, provisionally v6.7.0, with no PR, tag or merge by any plan

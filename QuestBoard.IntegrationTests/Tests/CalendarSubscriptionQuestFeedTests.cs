@@ -491,6 +491,39 @@ public class CalendarSubscriptionQuestFeedTests(WebApplicationFactoryBase factor
     }
 
     [Fact]
+    public async Task Feed_SpectatorSeatQuest_IsNeverSuffixedSpectating()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        factory.TestGroupContext.ActiveGroupId = 1;
+
+        var reader = await AuthenticationHelper.CreateTestUserAsync(
+            factory.Services, "questfeed_spectator_suffix_reader", "questfeed_spectator_suffix_reader@example.com", name: "Quest Feed Spectator Suffix Reader");
+        var dungeonMaster = await AuthenticationHelper.CreateTestUserAsync(
+            factory.Services, "questfeed_spectator_suffix_dm", "questfeed_spectator_suffix_dm@example.com", name: "Quest Feed Spectator Suffix DM");
+
+        await SeedBoardAsync(21, "Quest Feed Spectator Board");
+        await SeedMembershipAsync(reader.Id, 21);
+
+        var finalizedDate = DateTime.Today.AddDays(1).AddHours(19);
+        var spectatorQuestId = await SeedQuestAsync(21, dungeonMaster.Id, "Quest Feed Spectator Session", finalizedDate);
+        await SeedPlayerSignupAsync(spectatorQuestId, reader.Id, role: SignupRole.Spectator);
+
+        var subscription = await MintSubscriptionAsync(reader.Id);
+        factory.TestGroupContext.ActiveGroupId = null;
+
+        var response = await FetchFeedAsync(subscription.Token);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // The " (spectating)" marker is a spectator-answer suffix on event entries only. A quest
+        // entry is shown to a spectator-seat holder exactly as it is to a player, so the summary
+        // line must end at the title.
+        CountVEvents(body).Should().Be(1);
+        body.Should().Contain($"UID:questboard-quest-{spectatorQuestId}");
+        body.Should().Contain("SUMMARY:[Quest Feed Spectator Board] Quest Feed Spectator Session\r\n");
+        body.Should().NotContain("(spectating)");
+    }
+
+    [Fact]
     public async Task Feed_QuestFlaggedAsADungeonMasterSession_StillReachesAReaderHoldingAConfirmedSeat()
     {
         await TestDataHelper.ClearDatabaseAsync(factory.Services);

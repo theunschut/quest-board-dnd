@@ -496,6 +496,9 @@ namespace QuestBoard.Repository.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AllowSpectators")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("CancelledAt")
                         .HasColumnType("datetime2");
 
@@ -554,6 +557,9 @@ namespace QuestBoard.Repository.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AllowSpectators")
+                        .HasColumnType("bit");
 
                     b.Property<DateOnly>("AnchorDate")
                         .HasColumnType("date");

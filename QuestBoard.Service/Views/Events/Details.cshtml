@@ -19,10 +19,19 @@
         : $"Delete this event? {Model.SignupCount} {(Model.SignupCount == 1 ? "person has" : "people have")} signed up and their availability will be lost. This action cannot be undone.";
     var cancelConfirmMessage = $"Cancel this session on {Model.Date:dddd, MMMM d, yyyy}? It stays on the calendar, struck through, so everyone can see it's off instead of missing. This does not delete any availability answers already given.";
     var restoreConfirmMessage = $"Restore this session on {Model.Date:dddd, MMMM d, yyyy}? It will show as scheduled again.";
+    var setAvailabilityUrl = Url.Action("SetAvailability", "Events", new { id = Model.Id });
+    // Spectators are listed apart from players and never counted with them. The roster arrives
+    // name-ordered from the repository, so splitting it keeps both lists in name order.
+    var players = Model.Roster.Where(r => r.Availability != VoteType.Spectator).ToList();
+    var spectators = Model.Roster.Where(r => r.Availability == VoteType.Spectator).ToList();
+    // The list stays while spectators exist, even after the organiser switches the option off.
+    var showSpectators = Model.AllowSpectators || spectators.Count > 0;
+    var canSpectate = Model.AllowSpectators && !Model.IsCancelled && Model.MyAvailability != VoteType.Spectator;
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/markdown-content.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/event-details.css" asp-append-version="true" />
 }
 
 @* Plain page-level breadcrumb navigation, not part of the event's own content -- the active
@@ -154,7 +163,17 @@
                         {
                             <span class="badge bg-danger"><i class="fas fa-times me-1" aria-hidden="true"></i>No</span>
                         }
+                        else if (Model.MyAvailability == VoteType.Spectator)
+                        {
+                            <span class="badge bg-info"><i class="fas fa-eye me-1" aria-hidden="true"></i>Spectator</span>
+                        }
                     </p>
+                    @* A member whose stored answer is Spectator keeps it after the organiser switches the option
+                       off, so say why Spectate is no longer among the buttons. *@
+                    @if (Model.MyAvailability == VoteType.Spectator && !Model.AllowSpectators && !Model.IsCancelled)
+                    {
+                        <p class="answer-note mb-0 mt-2">Spectating is no longer offered for this event. You can keep this answer or change it.</p>
+                    }
                 }
                 else if (Model.IsCancelled)
                 {
@@ -185,17 +204,40 @@
                                 </button>
                             }
                         </div>
-                        <div class="d-flex flex-wrap flex-grow-1 flex-md-grow-0 gap-2">
-                            <button type="button" class="btn btn-success flex-fill flex-md-grow-0" data-answer="@((int)VoteType.Yes)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
-                                <i class="fas fa-check me-2" aria-hidden="true"></i>Yes
-                            </button>
-                            <button type="button" class="btn btn-warning flex-fill flex-md-grow-0" data-answer="@((int)VoteType.Maybe)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
-                                <i class="fas fa-question me-2" aria-hidden="true"></i>Maybe
-                            </button>
-                            <button type="button" class="btn btn-danger flex-fill flex-md-grow-0" data-answer="@((int)VoteType.No)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
-                                <i class="fas fa-times me-2" aria-hidden="true"></i>No
-                            </button>
-                        </div>
+                        @* The four-button group has its own class because the framework's flex utilities cannot
+                           be overridden by a page rule. Spectate is offered only where the organiser allowed
+                           spectators, and the server refuses it anywhere else. *@
+                        @if (Model.AllowSpectators)
+                        {
+                            <div class="answer-buttons answer-buttons--grid">
+                                <button type="button" class="btn btn-success" data-answer="@((int)VoteType.Yes)" data-answer-url="@setAvailabilityUrl">
+                                    <i class="fas fa-check me-2" aria-hidden="true"></i>Yes
+                                </button>
+                                <button type="button" class="btn btn-info" data-answer="@((int)VoteType.Spectator)" data-answer-url="@setAvailabilityUrl">
+                                    <i class="fas fa-eye me-2" aria-hidden="true"></i>Spectate
+                                </button>
+                                <button type="button" class="btn btn-warning" data-answer="@((int)VoteType.Maybe)" data-answer-url="@setAvailabilityUrl">
+                                    <i class="fas fa-question me-2" aria-hidden="true"></i>Maybe
+                                </button>
+                                <button type="button" class="btn btn-danger" data-answer="@((int)VoteType.No)" data-answer-url="@setAvailabilityUrl">
+                                    <i class="fas fa-times me-2" aria-hidden="true"></i>No
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-wrap flex-grow-1 flex-md-grow-0 gap-2">
+                                <button type="button" class="btn btn-success flex-fill flex-md-grow-0" data-answer="@((int)VoteType.Yes)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
+                                    <i class="fas fa-check me-2" aria-hidden="true"></i>Yes
+                                </button>
+                                <button type="button" class="btn btn-warning flex-fill flex-md-grow-0" data-answer="@((int)VoteType.Maybe)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
+                                    <i class="fas fa-question me-2" aria-hidden="true"></i>Maybe
+                                </button>
+                                <button type="button" class="btn btn-danger flex-fill flex-md-grow-0" data-answer="@((int)VoteType.No)" data-answer-url="@Url.Action("SetAvailability", "Events", new { id = Model.Id })">
+                                    <i class="fas fa-times me-2" aria-hidden="true"></i>No
+                                </button>
+                            </div>
+                        }
                     </div>
                 }
             </div>
@@ -226,42 +268,68 @@
             <div class="card-body modern-card-body">
                 @if (Model.Roster.Any())
                 {
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Member</th>
-                                    <th>Availability</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var signup in Model.Roster)
-                                {
+                    @if (players.Count > 0)
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead>
                                     <tr>
-                                        <td>@signup.UserName</td>
-                                        <td>
-                                            @if (signup.Availability == VoteType.Yes)
-                                            {
-                                                <span class="badge bg-success"><i class="fas fa-check me-1" aria-hidden="true"></i>Yes</span>
-                                            }
-                                            else if (signup.Availability == VoteType.Maybe)
-                                            {
-                                                <span class="badge bg-warning"><i class="fas fa-question me-1" aria-hidden="true"></i>Maybe</span>
-                                            }
-                                            else if (signup.Availability == VoteType.No)
-                                            {
-                                                <span class="badge bg-danger"><i class="fas fa-times me-1" aria-hidden="true"></i>No</span>
-                                            }
-                                        </td>
+                                        <th>Member</th>
+                                        <th>Availability</th>
                                     </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody>
+                                    @foreach (var signup in players)
+                                    {
+                                        <tr>
+                                            <td>@signup.UserName</td>
+                                            <td>
+                                                @if (signup.Availability == VoteType.Yes)
+                                                {
+                                                    <span class="badge bg-success"><i class="fas fa-check me-1" aria-hidden="true"></i>Yes</span>
+                                                }
+                                                else if (signup.Availability == VoteType.Maybe)
+                                                {
+                                                    <span class="badge bg-warning"><i class="fas fa-question me-1" aria-hidden="true"></i>Maybe</span>
+                                                }
+                                                else if (signup.Availability == VoteType.No)
+                                                {
+                                                    <span class="badge bg-danger"><i class="fas fa-times me-1" aria-hidden="true"></i>No</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="mb-0">No players have answered yet.</p>
+                    }
                 }
                 else
                 {
                     <p class="mb-0">Nobody has answered yet -- be the first.</p>
+                }
+                @if (showSpectators)
+                {
+                    <div class="mt-3">
+                        <p class="mb-1" id="event-spectators-label"><strong><i class="fas fa-eye me-1" aria-hidden="true"></i>Spectators (@spectators.Count):</strong></p>
+                        @if (spectators.Count > 0)
+                        {
+                            <ul class="list-unstyled mb-0 event-spectators" aria-labelledby="event-spectators-label">
+                                @foreach (var spectator in spectators)
+                                {
+                                    <li>@spectator.UserName</li>
+                                }
+                            </ul>
+                        }
+                        else
+                        {
+                            <p class="mb-0">No spectators yet.@if (canSpectate){<text> Choose Spectate to watch this game.</text>}</p>
+                        }
+                    </div>
                 }
             </div>
         </div>

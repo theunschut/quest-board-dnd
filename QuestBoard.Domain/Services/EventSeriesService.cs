@@ -219,7 +219,7 @@ internal class EventSeriesService(
     }
 
     /// <inheritdoc/>
-    public async Task<int> ApplyTemplateToFutureAsync(int seriesId, int editedEventId, string title, string? description, TimeOnly? startTime, CancellationToken token = default)
+    public async Task<int> ApplyTemplateToFutureAsync(int seriesId, int editedEventId, string title, string? description, TimeOnly? startTime, bool allowSpectators, CancellationToken token = default)
     {
         var series = await repository.GetSeriesAsync(seriesId, token);
         if (series == null)
@@ -242,14 +242,15 @@ internal class EventSeriesService(
                 EventSeriesDateGenerator.DateForSlot(series.AnchorDate, series.IntervalWeeks, occurrence.SeriesSlotIndex.Value) == occurrence.Date &&
                 occurrence.Title == series.Title &&
                 occurrence.Description == series.Description &&
-                occurrence.StartTime == series.StartTime)
+                occurrence.StartTime == series.StartTime &&
+                occurrence.AllowSpectators == series.AllowSpectators)
             .Select(occurrence => occurrence.Id)
             .ToList();
 
         // So newly generated slots inherit the change too.
-        await repository.SetTemplateAsync(seriesId, title, description, startTime, token);
+        await repository.SetTemplateAsync(seriesId, title, description, startTime, allowSpectators, token);
 
-        return await eventRepository.ApplyTemplateToOccurrencesAsync(eligibleIds, title, description, startTime, token);
+        return await eventRepository.ApplyTemplateToOccurrencesAsync(eligibleIds, title, description, startTime, allowSpectators, token);
     }
 
     private static Event BuildOccurrenceFromTemplate(EventSeries series, int slotIndex, DateOnly date) => new()
@@ -257,6 +258,7 @@ internal class EventSeriesService(
         Title = series.Title,
         Description = series.Description,
         StartTime = series.StartTime,
+        AllowSpectators = series.AllowSpectators,
         Date = date,
         SeriesSlotIndex = slotIndex,
         GroupId = series.GroupId

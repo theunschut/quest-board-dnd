@@ -51,6 +51,12 @@
                }); }
 
             <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" asp-for="AllowSpectators" id="allowSpectators" aria-describedby="allowSpectatorsHelp" />
+                <label class="form-check-label" for="allowSpectators">Allow spectators</label>
+                <div id="allowSpectatorsHelp" class="form-text">Members can answer Spectate as well as Yes, Maybe or No. Spectators are listed apart from players and are not counted as Yes.</div>
+            </div>
+
+            <div class="form-check mb-3">
                 <input class="form-check-input" type="checkbox" asp-for="IsRecurring" id="enableRecurrence" />
                 <label class="form-check-label" for="enableRecurrence">Make this a recurring series</label>
                 <div class="form-text">Generates future occurrences automatically on a repeating schedule.</div>

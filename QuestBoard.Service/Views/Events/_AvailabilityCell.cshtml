@@ -1,9 +1,9 @@
 @using QuestBoard.Domain.Enums
 @model AvailabilityCellState
 @*
-    The single source of the five-state cell vocabulary. Both the desktop grid and the
-    mobile roster list render this partial for every member/event pairing, so the two
-    surfaces can never drift apart on what a cell looks like.
+    The single source of the whole cell vocabulary, spectators included. The desktop grid,
+    the phone roster list and both agenda views render this partial for every member/event
+    pairing, so the surfaces can never drift apart on what a cell looks like.
 *@
 @switch (Model)
 {
@@ -26,6 +26,11 @@
               aria-label="Yes, unconfirmed default">
             <i class="fas fa-clock me-1" aria-hidden="true"></i><em>Yes</em>
         </span>
+        break;
+    case AvailabilityCellState.Spectator:
+        @* The eye icon and the word carry the meaning without colour; the blue fill is the
+           same info chip the quest page uses for a watcher. *@
+        <span class="badge bg-info"><i class="fas fa-eye me-1" aria-hidden="true"></i>Spectator</span>
         break;
     default:
         @* Deliberately not a badge: the shape alone separates "no signup row exists" from

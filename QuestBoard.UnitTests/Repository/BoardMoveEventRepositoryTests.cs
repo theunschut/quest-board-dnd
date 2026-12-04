@@ -152,6 +152,27 @@ public class BoardMoveEventRepositoryTests
     }
 
     [Fact]
+    public async Task Apply_KeepsTheOptionAndAKeptSpectatorAnswer()
+    {
+        var store = new Store();
+        var seeded = await SeedAsync(store);
+        await MutateAsync(store, context =>
+        {
+            context.Events.IgnoreQueryFilters().Single(e => e.Id == seeded.EventId).AllowSpectators = true;
+            context.EventSignups.IgnoreQueryFilters().Single(s => s.Id == seeded.KeptAnswered).Availability = (int)VoteType.Spectator;
+        });
+
+        var status = await ApplyAsync(store, FullPlan(seeded));
+
+        status.Should().Be(MoveStatus.Moved);
+        (await ReadEventAsync(store, seeded.EventId)).AllowSpectators.Should().BeTrue();
+        var spectator = (await ReadSignupsAsync(store, seeded.EventId)).Single(s => s.Id == seeded.KeptAnswered);
+        spectator.Availability.Should().Be((int)VoteType.Spectator);
+        spectator.CreatedAt.Should().Be(CreatedAt);
+        spectator.UpdatedAt.Should().Be(AnsweredAt);
+    }
+
+    [Fact]
     public async Task Apply_DroppedRows_AreGone()
     {
         var store = new Store();

@@ -95,6 +95,7 @@ public class EventsConversionGuardTests
     [
         "events-overview.css",
         "events-overview.mobile.css",
+        "event-details.css",
         "event-forms.css",
         "agenda.css",
         "agenda.mobile.css",
@@ -107,6 +108,7 @@ public class EventsConversionGuardTests
     {
         ["QuestBoard.Service/Views/Events/Index.cshtml"] = ["events-overview.css"],
         ["QuestBoard.Service/Views/Events/Index.Mobile.cshtml"] = ["events-overview.mobile.css"],
+        ["QuestBoard.Service/Views/Events/Details.cshtml"] = ["event-details.css"],
         ["QuestBoard.Service/Views/Events/Create.cshtml"] = ["event-forms.css"],
         ["QuestBoard.Service/Views/Events/Edit.cshtml"] = ["event-forms.css"],
         ["QuestBoard.Service/Views/Agenda/Index.cshtml"] = ["agenda.css"],
@@ -145,6 +147,7 @@ public class EventsConversionGuardTests
         "QuestBoard.Service/wwwroot/css/events-overview.css",
         "QuestBoard.Service/wwwroot/css/events-overview.mobile.css",
         "QuestBoard.Service/wwwroot/css/event-forms.css",
+        "QuestBoard.Service/wwwroot/css/event-details.css",
         "QuestBoard.Service/wwwroot/css/agenda.css",
         "QuestBoard.Service/wwwroot/css/agenda.mobile.css",
         "QuestBoard.Service/wwwroot/css/calendar.mobile.css",
@@ -625,6 +628,7 @@ public class EventsConversionGuardTests
         "agenda.css",
         "agenda.mobile.css",
         "event-forms.css",
+        "event-details.css",
     ];
 
     [Fact]

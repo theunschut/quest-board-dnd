@@ -1,3 +1,5 @@
+using QuestBoard.Domain.Enums;
+
 namespace QuestBoard.Service.ViewModels.EventViewModels;
 
 // The whole availability grid: the shared member axis (columns), one row per event, and
@@ -24,4 +26,14 @@ public class EventOverviewViewModel
     // can already sit on its ceiling -- in that case NextTake equals Take and a Show More
     // control would only link back to the page the reader is already on.
     public bool CanShowMore => HasMore && NextTake > Take;
+
+    // The legend explains what can be on screen, so a board whose displayed rows neither allow
+    // spectators nor hold a Spectator answer shows the page it always showed.
+    public bool ShowsSpectatorLegend =>
+        Rows.Any(r => r.AllowSpectators || r.Cells.Contains(AvailabilityCellState.Spectator));
+
+    // The Spectating figure renders only on a row whose event allows spectators (a retained Spectator
+    // answer on a switched-off event shows none), so only such a grid needs the wider attendance column
+    // and every other board keeps the column it always had.
+    public bool ShowsSpectatingFigure => Rows.Any(r => r.AllowSpectators);
 }

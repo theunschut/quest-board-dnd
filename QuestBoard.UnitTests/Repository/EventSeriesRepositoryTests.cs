@@ -341,12 +341,53 @@ public class EventSeriesRepositoryTests
         var eventRepository = new EventRepository(context, CreateMapper());
 
         var updatedCount = await eventRepository.ApplyTemplateToOccurrencesAsync(
-            [target1.Id, target2.Id], "New Title", "New Description", new TimeOnly(19, 0), TestContext.Current.CancellationToken);
+            [target1.Id, target2.Id], "New Title", "New Description", new TimeOnly(19, 0), false, TestContext.Current.CancellationToken);
 
         updatedCount.Should().Be(2);
         (await context.Events.SingleAsync(e => e.Id == target1.Id, TestContext.Current.CancellationToken)).Title.Should().Be("New Title");
         (await context.Events.SingleAsync(e => e.Id == target2.Id, TestContext.Current.CancellationToken)).Title.Should().Be("New Title");
         (await context.Events.SingleAsync(e => e.Id == untouched.Id, TestContext.Current.CancellationToken)).Title.Should().Be("Old");
+    }
+
+    [Fact]
+    public async Task ApplyTemplateToOccurrencesAsync_WritesAllowSpectatorsOnGivenIdsOnly()
+    {
+        var dbName = nameof(ApplyTemplateToOccurrencesAsync_WritesAllowSpectatorsOnGivenIdsOnly);
+        var groupContext = new MutableTestGroupContext { ActiveGroupId = 1 };
+        await using var context = CreateContext(dbName, groupContext);
+        await EnsureGroupAsync(context, 1);
+        var target = new EventEntity { Title = "Old", Date = DateOnly.FromDateTime(DateTime.Today), GroupId = 1 };
+        var untouched = new EventEntity { Title = "Old", Date = DateOnly.FromDateTime(DateTime.Today).AddDays(7), GroupId = 1 };
+        context.Events.AddRange(target, untouched);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var eventRepository = new EventRepository(context, CreateMapper());
+
+        await eventRepository.ApplyTemplateToOccurrencesAsync(
+            [target.Id], "Old", null, null, true, TestContext.Current.CancellationToken);
+
+        (await context.Events.SingleAsync(e => e.Id == target.Id, TestContext.Current.CancellationToken)).AllowSpectators.Should().BeTrue();
+        (await context.Events.SingleAsync(e => e.Id == untouched.Id, TestContext.Current.CancellationToken)).AllowSpectators.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SetTemplateAsync_WritesAllowSpectators()
+    {
+        var dbName = nameof(SetTemplateAsync_WritesAllowSpectators);
+        var groupContext = new MutableTestGroupContext { ActiveGroupId = 1 };
+        await using var context = CreateContext(dbName, groupContext);
+        var seriesId = await SeedSeriesAsync(context, groupId: 1);
+        var repository = new EventSeriesRepository(context, CreateMapper(), new EventRepository(context, CreateMapper()));
+
+        var onResult = await repository.SetTemplateAsync(seriesId, "Test Series", null, null, true, TestContext.Current.CancellationToken);
+        var allowedAfterOn = (await context.EventSeries.SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken)).AllowSpectators;
+        var offResult = await repository.SetTemplateAsync(seriesId, "Test Series", null, null, false, TestContext.Current.CancellationToken);
+        var allowedAfterOff = (await context.EventSeries.SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken)).AllowSpectators;
+
+        onResult.Should().BeTrue();
+        allowedAfterOn.Should().BeTrue();
+        offResult.Should().BeTrue();
+        allowedAfterOff.Should().BeFalse();
     }
 
     // -------------------------------------------------------------------
