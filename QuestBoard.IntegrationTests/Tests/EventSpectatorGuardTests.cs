@@ -322,8 +322,9 @@ public class EventSpectatorGuardTests
         // a board without the figure keeps the column it always had.
         var widthRules = Regex.Matches(css, @"([^{}]*)\{([^{}]*\bwidth:\s*220px[^{}]*)\}");
         widthRules.Count.Should().Be(1, "the preferred attendance width is declared once");
-        widthRules[0].Groups[1].Value.Should().Contain(".avail-grid--spectating .avail-col-attendance");
-        css.Should().NotMatchRegex(@"\.avail-col-attendance\s*\{[^}]*\bwidth:\s*220px");
+        var beforeBrace = widthRules[0].Groups[1].Value;
+        var selector = beforeBrace[(beforeBrace.LastIndexOf("*/", StringComparison.Ordinal) + 2)..].Trim();
+        selector.Should().Be(".avail-grid--spectating .avail-col-attendance");
     }
 
     [Fact]

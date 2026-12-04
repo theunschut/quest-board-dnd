@@ -38,13 +38,16 @@
     overflow-wrap: anywhere;
   }
 
-  /*
-   * The preferred width lets the Spectating figure drop to a second line as a whole instead of widening the pinned
-   * columns; the minimum is unchanged.
-   */
   .avail-col-attendance {
     left: var(--avail-event-col-width);
     min-width: 170px;
+  }
+
+  /*
+   * The preferred width lets the Spectating figure drop to a second line as a whole instead of widening the pinned
+   * columns. Only a grid that shows the figure asks for it, so a board without spectators keeps its column as it was.
+   */
+  .avail-grid--spectating .avail-col-attendance {
     width: 220px;
   }
 

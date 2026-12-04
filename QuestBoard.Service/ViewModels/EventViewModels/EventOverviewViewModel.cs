@@ -31,4 +31,9 @@ public class EventOverviewViewModel
     // spectators nor hold a Spectator answer shows the page it always showed.
     public bool ShowsSpectatorLegend =>
         Rows.Any(r => r.AllowSpectators || r.Cells.Contains(AvailabilityCellState.Spectator));
+
+    // The Spectating figure renders only on a row whose event allows spectators (a retained Spectator
+    // answer on a switched-off event shows none), so only such a grid needs the wider attendance column
+    // and every other board keeps the column it always had.
+    public bool ShowsSpectatingFigure => Rows.Any(r => r.AllowSpectators);
 }
