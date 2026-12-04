@@ -225,6 +225,53 @@ public class PlayerSignupRepositoryTests
     }
 
     [Fact]
+    public async Task UpdateAsync_YesMaybeNoDateVotes_AreStored()
+    {
+        // Arrange: an unselected signup holding a Maybe vote on one date. The update replaces that
+        // vote with Yes, Maybe and No across three dates, and the signup stays unselected so the
+        // seat-filling path is never reached.
+        await using var context = CreateContext(nameof(UpdateAsync_YesMaybeNoDateVotes_AreStored));
+        await SeedQuestAndUserAsync(context, questId: 1, playerId: 101);
+        context.Add(new ProposedDateEntity { Id = 5, QuestId = 1, Date = DateTime.UtcNow });
+        context.Add(new ProposedDateEntity { Id = 6, QuestId = 1, Date = DateTime.UtcNow.AddDays(1) });
+        context.Add(new ProposedDateEntity { Id = 7, QuestId = 1, Date = DateTime.UtcNow.AddDays(2) });
+        var signup = MakeSignupEntity(1, questId: 1, isSelected: false);
+        signup.DateVotes = [new PlayerDateVoteEntity { ProposedDateId = 5, PlayerSignupId = 1, Vote = (int)VoteType.Maybe }];
+        context.PlayerSignups.Add(signup);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var model = new QuestBoard.Domain.Models.QuestBoard.PlayerSignup
+        {
+            Id = 1,
+            Player = new QuestBoard.Domain.Models.User { Id = 101, Name = "Player 101", Email = "player101@test.com" },
+            Quest = new QuestBoard.Domain.Models.QuestBoard.Quest { Id = 1, Title = "Test Quest", Description = "A quest" },
+            DateVotes =
+            [
+                new QuestBoard.Domain.Models.QuestBoard.PlayerDateVote { ProposedDateId = 5, PlayerSignupId = 1, Vote = VoteType.Yes },
+                new QuestBoard.Domain.Models.QuestBoard.PlayerDateVote { ProposedDateId = 6, PlayerSignupId = 1, Vote = VoteType.Maybe },
+                new QuestBoard.Domain.Models.QuestBoard.PlayerDateVote { ProposedDateId = 7, PlayerSignupId = 1, Vote = VoteType.No }
+            ]
+        };
+
+        var repository = new PlayerSignupRepository(context, CreateMapper());
+
+        // Act
+        await repository.UpdateAsync(model, TestContext.Current.CancellationToken);
+
+        // Assert: the three answers are persisted exactly, and the earlier Maybe row is gone
+        context.ChangeTracker.Clear();
+        var stored = await context.Set<PlayerDateVoteEntity>()
+            .Where(dv => dv.PlayerSignupId == 1)
+            .OrderBy(dv => dv.ProposedDateId)
+            .Select(dv => new { dv.ProposedDateId, dv.Vote })
+            .ToListAsync(TestContext.Current.CancellationToken);
+        stored.Should().Equal(
+            new { ProposedDateId = 5, Vote = (int?)(int)VoteType.Yes },
+            new { ProposedDateId = 6, Vote = (int?)(int)VoteType.Maybe },
+            new { ProposedDateId = 7, Vote = (int?)(int)VoteType.No });
+    }
+
+    [Fact]
     public async Task ChangeVoteAsync_AnyVote_SetsLastVoteChangeTimeToRecentNonNullValue()
     {
         // Arrange
