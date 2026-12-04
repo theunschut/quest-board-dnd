@@ -620,6 +620,50 @@ public class EventsControllerIntegrationTests(WebApplicationFactoryBase factory)
     }
 
     [Fact]
+    public async Task Create_CampaignBoard_WithSpectatorsAllowed_AutoRowsStayUnconfirmedYes()
+    {
+        await TestDataHelper.ClearDatabaseAsync(factory.Services);
+        factory.TestGroupContext.BoardType = BoardType.Campaign;
+
+        var (dmClient, _) = await AuthenticationHelper.CreateAuthenticatedClientWithUserAsync(
+            factory, "avail_campaign_spec_dm", "avail_campaign_spec_dm@example.com", roles: ["DungeonMaster"]);
+        var member2 = await AuthenticationHelper.CreateTestUserAsync(
+            factory.Services, "avail_campaign_spec_member2", "avail_campaign_spec_member2@example.com");
+        var member3 = await AuthenticationHelper.CreateTestUserAsync(
+            factory.Services, "avail_campaign_spec_member3", "avail_campaign_spec_member3@example.com");
+
+        await using (var seedCtx = factory.Database.CreateContext())
+        {
+            seedCtx.UserGroups.Add(new UserGroupEntity { UserId = member2.Id, GroupId = 1, GroupRole = (int)GroupRole.Player });
+            seedCtx.UserGroups.Add(new UserGroupEntity { UserId = member3.Id, GroupId = 1, GroupRole = (int)GroupRole.Player });
+            await seedCtx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var body = new List<KeyValuePair<string, string>>
+        {
+            new("Title", "Campaign Spectators Session"),
+            new("Date", DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")),
+            new("AllowSpectators", "true"),
+            new("AllowSpectators", "false")
+        };
+        var response = await dmClient.PostAsync("/Events/Create", new FormUrlEncodedContent(body),
+            TestContext.Current.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        var eventId = await GetEventIdByTitleAsync("Campaign Spectators Session");
+        await using var assertCtx = factory.Database.CreateContext();
+        var signups = assertCtx.EventSignups.IgnoreQueryFilters()
+            .Where(s => s.EventId == eventId)
+            .ToList();
+
+        signups.Should().HaveCount(3);
+        signups.Should().OnlyContain(s => s.Availability == (int)VoteType.Yes);
+        signups.Should().NotContain(s => s.Availability == (int)VoteType.Spectator);
+        // An automatic row must never look like an answer someone actually gave.
+        signups.Should().OnlyContain(s => s.UpdatedAt == null);
+    }
+
+    [Fact]
     public async Task SetAvailability_CampaignBoard_OptOut_FlipsAutoRowToNo_WithoutDeletingIt()
     {
         await TestDataHelper.ClearDatabaseAsync(factory.Services);
