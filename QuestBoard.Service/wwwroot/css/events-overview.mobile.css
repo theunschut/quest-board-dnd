@@ -55,9 +55,14 @@
     margin-top: var(--qb-space-xs);
   }
 
+  /*
+   * The summary is capped at a share of the card so the title keeps its width; the Spectating figure is a no-wrap unit
+   * and drops to a second right-aligned line.
+   */
   .avail-card .avail-count-summary {
     flex-shrink: 0;
     align-items: flex-end;
+    max-inline-size: 55%;
     text-align: end;
   }
 
