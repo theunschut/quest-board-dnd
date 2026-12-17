@@ -2622,3 +2622,23 @@ Planning record: no requirement IDs are mapped, so CONTEXT decisions D-01..D-11 
 **Wave 20** *(blocked on Wave 19 completion)*
 
 - [x] 104-20-PLAN.md — Gate 2 local sheet with every pair and residual (the Spectate boundary accept among them); Gate 2 (operator, gap-closure loop); minor release hand-off, provisionally v6.7.0, with no PR, tag or merge by any plan
+
+### Phase 105: Event answers and availability follow-up fixes
+
+**Goal:** Close the residuals left by phases 103 and 104 so answering an event and reading Board Availability behave correctly in every state:
+- A cancelled event refuses every answer (Yes, Maybe, No and Spectate). Today all of them are still accepted.
+- A past event no longer shows the answer buttons.
+- A player who was not selected can fill a free quest seat without the save failing (seen as a `DbUpdateConcurrencyException` under the in-memory test database). Establish whether it also fails on SQL Server, then fix it.
+- The answer buttons give "saving…" feedback, a quick double click submits only once, a failed read of the error message is handled, the button group has a screen-reader label, and the duplicated button markup is shared.
+- An unrecognised stored answer no longer displays silently as No.
+- On desktop Board Availability, the pinned Event column is wide enough that titles don't split mid-word and the first member column isn't hidden, and Arena-sized boards' sticky columns no longer overlap their headers.
+- The phone roster button's label follows its open or closed state.
+
+UI phase: it follows `.claude/ui-phase-standard.md`.
+**Requirements**: TBD
+**Depends on:** Phase 104
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 105 to break down)
